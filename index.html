@@ -566,6 +566,7 @@
           <div id="lc-stats-body" class="text-body-sm text-on-surface-variant">
             Click <strong class="text-on-surface">Set User</strong> to link your LeetCode stats.
           </div>
+          <div id="lc-daily-box" class="pt-2.5 border-t border-outline-variant space-y-1.5"></div>
         </div>
       </section>
 
@@ -1844,6 +1845,7 @@ if (!state) {
 }
 if (!state.activity) state.activity = {};
 if (!state.notes) state.notes = {};
+if (!state.dailyDone) state.dailyDone = {};
 
 function todayStr() {
   const d = new Date();
@@ -2450,6 +2452,86 @@ function renderLC() {
 }
 
 let lcFetching = false;
+function renderDaily() {
+  const box = document.getElementById("lc-daily-box");
+  if (!box) return;
+  const today = todayStr();
+  const isDone = !!state.dailyDone[today];
+  const d = state.lcDaily && state.lcDaily.date === today ? state.lcDaily : null;
+  const titleHtml = d
+    ? `<a href="${escapeHtml(d.link)}" target="_blank" rel="noopener" class="font-body-sm text-body-sm font-medium text-on-surface hover:text-secondary truncate inline-flex items-center gap-1">
+         <span class="truncate">${escapeHtml(d.title)}</span>
+         <span class="material-symbols-outlined shrink-0" style="font-size:12px;">open_in_new</span>
+       </a>`
+    : `<a href="https://leetcode.com/problemset/" target="_blank" rel="noopener" class="font-body-sm text-body-sm font-medium text-on-surface hover:text-secondary inline-flex items-center gap-1">
+         <span>Today's LeetCode Daily</span>
+         <span class="material-symbols-outlined shrink-0" style="font-size:12px;">open_in_new</span>
+       </a>`;
+  const diffBadge = d && d.difficulty ? getDiffBadge(d.difficulty) : "";
+  box.innerHTML = `
+    <div class="flex items-center justify-between gap-2">
+      <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Daily Challenge</span>
+      ${diffBadge}
+    </div>
+    <div class="flex items-center justify-between gap-2">
+      <div class="min-w-0 flex-1">${titleHtml}</div>
+      <button onclick="toggleDailyDone()" type="button" class="shrink-0 px-2 py-0.5 rounded border font-label-sm text-[11px] transition-colors ${
+        isDone ? "bg-secondary/10 text-secondary border-secondary/20" : "border-outline-variant text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+      }">${isDone ? "✓ Done" : "Mark Done"}</button>
+    </div>
+  `;
+}
+
+window.toggleDailyDone = function() {
+  const today = todayStr();
+  if (!state.dailyDone) state.dailyDone = {};
+  if (state.dailyDone[today]) {
+    delete state.dailyDone[today];
+    if (state.activity[today] > 0) state.activity[today]--;
+  } else {
+    state.dailyDone[today] = true;
+    state.activity[today] = (state.activity[today] || 0) + 1;
+  }
+  saveState();
+  renderDaily();
+  renderActivity();
+};
+
+async function fetchLCDaily(force = false) {
+  const today = todayStr();
+  if (!force && state.lcDaily && state.lcDaily.date === today && state.lcDaily.title) {
+    renderDaily();
+    return;
+  }
+  const urls = [
+    "https://alfa-leetcode-api.onrender.com/daily",
+    "https://leetcode-api-faisalshohag.vercel.app/daily",
+    "https://leetscan.vercel.app/daily"
+  ];
+  for (const url of urls) {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) continue;
+      const d = await r.json();
+      const title = d?.questionTitle || d?.title || d?.question?.title;
+      const slug = d?.titleSlug || d?.slug || d?.question?.titleSlug;
+      if (title && slug) {
+        state.lcDaily = {
+          date: today,
+          title,
+          slug,
+          difficulty: d?.difficulty || d?.question?.difficulty || "",
+          link: d?.questionLink || `https://leetcode.com/problems/${slug}/`
+        };
+        saveState();
+        renderDaily();
+        return;
+      }
+    } catch {}
+  }
+  renderDaily();
+}
+
 async function fetchLCStats() {
   if (!state.lcUser || lcFetching) return;
   lcFetching = true;
@@ -2499,8 +2581,18 @@ async function fetchLCStats() {
       ranking: data.ranking || null,
       recent
     };
+    const today = todayStr();
+    const dailySlug = state.lcDaily?.date === today ? state.lcDaily.slug : null;
+    if (dailySlug && (data.recentSubmissions || []).some(x => x.statusDisplay === "Accepted" && x.titleSlug === dailySlug)) {
+      if (!state.dailyDone[today]) {
+        state.dailyDone[today] = true;
+        state.activity[today] = (state.activity[today] || 0) + 1;
+      }
+    }
     saveState();
     renderLC();
+    renderDaily();
+    renderActivity();
   } else if (state.lcStats) {
     renderLC();
   } else {
@@ -2644,12 +2736,22 @@ document.getElementById("lc-set-btn").addEventListener("click", () => {
   if (u !== null) {
     state.lcUser = u.trim();
     state.lcStats = null;
+    const today = todayStr();
+    const dailySlug = state.lcDaily?.date === today ? state.lcDaily.slug : null;
+    if (dailySlug && (data.recentSubmissions || []).some(x => x.statusDisplay === "Accepted" && x.titleSlug === dailySlug)) {
+      if (!state.dailyDone[today]) {
+        state.dailyDone[today] = true;
+        state.activity[today] = (state.activity[today] || 0) + 1;
+      }
+    }
     saveState();
     renderLC();
+    renderDaily();
+    renderActivity();
     if (state.lcUser) fetchLCStats();
   }
 });
-document.getElementById("lc-refresh-btn").addEventListener("click", fetchLCStats);
+document.getElementById("lc-refresh-btn").addEventListener("click", () => { fetchLCDaily(true); fetchLCStats(); });
 
 window.toggleRev = function(slug) {
   if (state.rev[slug]) delete state.rev[slug];
@@ -2827,6 +2929,8 @@ function applyStatsVisibility() {
 applyStatsVisibility();
 
 render();
+renderDaily();
+fetchLCDaily();
 if (state.gistToken && state.gistId) {
   pullFromGist().then(ok => { if (ok) render(); });
 }
