@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>System Design Scale &amp; Latency Lab — First Principles</title>
+<link rel="stylesheet" href="lesson.css?v=20261206" />
+<style>
+  .sl-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+  @media(max-width:640px){.sl-grid{grid-template-columns:1fr}}
+  .sl-ctl{padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}
+  .sl-top{display:flex;justify-content:space-between;font:600 13px var(--ui);margin-bottom:8px;color:var(--tx)}
+  .sl-ctl input[type=range]{width:100%;accent-color:var(--acc);cursor:pointer}
+  .num-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+  @media(max-width:640px){.num-grid{grid-template-columns:1fr}}
+  .num-box{padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card-2);font-family:var(--ui)}
+  .num-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+  .num-val{font-size:20px;font-weight:700;margin-top:4px;color:var(--grn-ink)}
+  .lat-row{display:grid;grid-template-columns:160px 1fr 78px;align-items:center;gap:12px;margin:9px 0;font:13px var(--ui)}
+  .lat-bar{height:10px;border-radius:999px;background:var(--soft);border:1px solid var(--line);overflow:hidden}
+  .lat-fill{height:100%;background:var(--acc);border-radius:999px;transition:width .25s}
+</style>
+</head>
+<body>
+<div class="top">
+  <a href="../index.html">← First Principles</a>
+  <div><button id="lang" type="button">EN</button><button id="theme" type="button">Theme</button></div>
+  <div class="bar" id="bar"></div>
+</div>
+<div class="wrap" style="grid-template-columns:minmax(0,1fr);max-width:860px">
+<main style="max-width:760px;margin:0 auto">
+  <div class="kicker">System Design · Back-of-the-Envelope &amp; Scale</div>
+  <h1>Scale, QPS &amp; Latency Lab</h1>
+  <p class="summary">
+    <span class="hi">HLD interview mein numbers se dar lagta hai? Yahan DAU aur read/write ratio slide karke dekho QPS, Peak load, Redis RAM, aur 5-Year storage kaise nikalta hai — aur kis scale par architecture badalta hai.</span>
+    <span class="en">Slide DAU, requests/day, and read:write ratio below to see live Avg QPS, Peak QPS, Cache RAM, 5-year storage, and when your architecture must evolve.</span>
+  </p>
+
+  <h2><span class="hi">1. Interactive Capacity Estimator</span><span class="en">1. Interactive Capacity Estimator</span></h2>
+  <div class="sim">
+    <div class="sim-hd">
+      <strong>Back-of-the-Envelope Estimator</strong>
+      <div class="sim-ctl">
+        <button data-pre="startup" type="button">100K DAU</button>
+        <button data-pre="growth" type="button">10M DAU</button>
+        <button data-pre="mega" type="button">200M DAU</button>
+      </div>
+    </div>
+    <div class="sim-bd">
+      <div class="sl-grid">
+        <div class="sl-ctl">
+          <div class="sl-top"><span>Daily Active Users</span><span id="v-dau"></span></div>
+          <input id="r-dau" type="range" min="1" max="500" value="10" />
+        </div>
+        <div class="sl-ctl">
+          <div class="sl-top"><span>Requests / User / Day</span><span id="v-req"></span></div>
+          <input id="r-req" type="range" min="1" max="100" value="15" />
+        </div>
+        <div class="sl-ctl">
+          <div class="sl-top"><span>Read Share (%)</span><span id="v-read"></span></div>
+          <input id="r-read" type="range" min="50" max="99" value="90" />
+        </div>
+        <div class="sl-ctl">
+          <div class="sl-top"><span>Avg Payload Size (KB)</span><span id="v-kb"></span></div>
+          <input id="r-kb" type="range" min="1" max="50" value="2" />
+        </div>
+      </div>
+
+      <div class="num-grid" id="num-grid"></div>
+      <div class="say" id="arch-say"></div>
+    </div>
+  </div>
+
+  <h2><span class="hi">2. Latency Numbers jo har engineer ko yaad hone chahiye</span><span class="en">2. Latency Numbers Every Engineer Should Know</span></h2>
+  <div class="box">
+    <div class="lat-row"><span>L1 Cache</span><div class="lat-bar"><div class="lat-fill" style="width:1%"></div></div><span>1 ns</span></div>
+    <div class="lat-row"><span>RAM Read</span><div class="lat-bar"><div class="lat-fill" style="width:3%"></div></div><span>100 ns</span></div>
+    <div class="lat-row"><span>Redis (Same AZ)</span><div class="lat-bar"><div class="lat-fill" style="width:12%"></div></div><span>0.5 ms</span></div>
+    <div class="lat-row"><span>Postgres Index</span><div class="lat-bar"><div class="lat-fill" style="width:28%"></div></div><span>3–5 ms</span></div>
+    <div class="lat-row"><span>Cross-Region RTT</span><div class="lat-bar"><div class="lat-fill" style="width:72%"></div></div><span>150 ms</span></div>
+    <div class="lat-row"><span>Full Table Scan</span><div class="lat-bar"><div class="lat-fill" style="width:96%;background:var(--red)"></div></div><span>400+ ms</span></div>
+  </div>
+
+  <h2><span class="hi">3. 3 Shortcuts jo interview mein seconds bachate hain</span><span class="en">3 Mental Math Shortcuts</span></h2>
+  <div class="box">
+    <ul>
+      <li><span class="hi"><code>1 day = 86,400s ≈ 10⁵ seconds</code> — 100M requests/day = seedha <code>~1,000 QPS</code>.</span><span class="en"><code>1 day = 86,400s ≈ 10⁵ seconds</code> — 100M req/day ≈ <code>1,000 QPS</code>.</span></li>
+      <li><span class="hi"><b>Peak QPS = 3× Avg QPS</b> (kyunki traffic din ke 8 ghante mein concentrated rehta hai).</span><span class="en"><b>Peak QPS ≈ 3× Avg QPS</b> to absorb daily bursts and spikes.</span></li>
+      <li><span class="hi"><b>80/20 Cache Rule:</b> Sirf 20% hot keys ko Redis mein rakhne ke liye daily write volume ka ~20% RAM kaafi hota hai.</span><span class="en"><b>80/20 Cache Rule:</b> Caching the hottest 20% of daily data fits comfortably in RAM.</span></li>
+    </ul>
+  </div>
+</main>
+</div>
+<script src="lesson.js?v=20261206"></script>
+<script>
+(() => {
+  const dauIn = document.getElementById("r-dau");
+  const reqIn = document.getElementById("r-req");
+  const readIn = document.getElementById("r-read");
+  const kbIn = document.getElementById("r-kb");
+
+  function fmt(n) {
+    if (n >= 1e9) return (n / 1e9).toFixed(1) + "B";
+    if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+    if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+    return Math.round(n).toString();
+  }
+  function fmtBytes(gb) {
+    if (gb >= 1024) return (gb / 1024).toFixed(1) + " TB";
+    if (gb >= 1) return gb.toFixed(1) + " GB";
+    return Math.round(gb * 1024) + " MB";
+  }
+
+  function calc() {
+    const dau = Number(dauIn.value) * 1e5; // 100K increments up to 50M
+    const req = Number(reqIn.value);
+    const readPct = Number(readIn.value) / 100;
+    const kb = Number(kbIn.value);
+
+    document.getElementById("v-dau").textContent = fmt(dau);
+    document.getElementById("v-req").textContent = req;
+    document.getElementById("v-read").textContent = `${Math.round(readPct * 100)}% : ${Math.round((1 - readPct) * 100)}%`;
+    document.getElementById("v-kb").textContent = `${kb} KB`;
+
+    const totalDay = dau * req;
+    const avgQps = totalDay / 86400;
+    const peakQps = avgQps * 3;
+    const writeQps = avgQps * (1 - readPct);
+    const dailyWriteGB = (totalDay * (1 - readPct) * kb) / (1024 * 1024);
+    const fiveYrGB = dailyWriteGB * 365 * 5;
+    const cacheGB = dailyWriteGB * 0.20;
+
+    document.getElementById("num-grid").innerHTML = `
+      <div class="num-box"><div class="num-lbl">Avg QPS</div><div class="num-val">${fmt(avgQps)}/s</div></div>
+      <div class="num-box"><div class="num-lbl">Peak QPS (3×)</div><div class="num-val">${fmt(peakQps)}/s</div></div>
+      <div class="num-box"><div class="num-lbl">Write QPS</div><div class="num-val">${fmt(writeQps)}/s</div></div>
+      <div class="num-box"><div class="num-lbl">Daily Storage</div><div class="num-val">${fmtBytes(dailyWriteGB)}</div></div>
+      <div class="num-box"><div class="num-lbl">5-Year Storage</div><div class="num-val">${fmtBytes(fiveYrGB)}</div></div>
+      <div class="num-box"><div class="num-lbl">Hot Cache (20%)</div><div class="num-val">${fmtBytes(cacheGB)}</div></div>
+    `;
+
+    let tierHi, tierEn;
+    if (peakQps < 2000) {
+      tierHi = "Tier 1 (Simple): Single Postgres + proper indexes + 1 Redis node kaafi hai. Over-engineer mat karo.";
+      tierEn = "Tier 1 (Simple): A single indexed Postgres + 1 Redis node easily handles this. Don't over-engineer.";
+    } else if (peakQps < 25000) {
+      tierHi = "Tier 2 (Scale-Out): Load Balancer + Stateless APIs + Redis Cluster + Postgres Read Replicas chahiye.";
+      tierEn = "Tier 2 (Scale-Out): Add Load Balancer + Stateless APIs + Redis Cluster + Postgres Read Replicas.";
+    } else {
+      tierHi = "Tier 3 (Hyperscale): CDN + Sharded DB (Consistent Hashing) + Kafka async writes + Multi-region.";
+      tierEn = "Tier 3 (Hyperscale): Needs CDN + Sharded DB (Consistent Hashing) + Kafka async writes + Multi-region.";
+    }
+    document.getElementById("arch-say").innerHTML = `<span class="hi">${tierHi}</span><span class="en">${tierEn}</span>`;
+  }
+
+  document.querySelectorAll("[data-pre]").forEach(b => b.onclick = () => {
+    const p = b.dataset.pre;
+    if (p === "startup") { dauIn.value = 1; reqIn.value = 10; kbIn.value = 2; }
+    if (p === "growth") { dauIn.value = 100; reqIn.value = 20; kbIn.value = 2; }
+    if (p === "mega") { dauIn.value = 500; reqIn.value = 40; kbIn.value = 4; }
+    calc();
+  });
+  [dauIn, reqIn, readIn, kbIn].forEach(i => i.oninput = calc);
+  calc();
+})();
+</script>
+</body>
+</html>

@@ -30,6 +30,7 @@ window.CHAPTERS = [
   { n: "28", title: "OpenAPI: Universal Contract", slug: "openapi-universal-contract" },
   { n: "29", title: "Webhooks: How the Server Calls You", slug: "webhooks-how-the-server-calls-you" },
   { n: "30", title: "DevOps for Backend Engineers", slug: "devops-for-backend-engineers" },
+  { n: "31", title: "Why Is Prod Down? (Incident Lab)", slug: "why-is-prod-down-incident-lab" },
 ];
 // Lessons that exist. Add the file name here when a lesson is written.
 window.LESSONS = {
@@ -63,5 +64,6 @@ window.LESSONS = {
   "the-twelve-factor-app": "twelve-factor.html",
   "openapi-universal-contract": "openapi.html",
   "webhooks-how-the-server-calls-you": "webhooks.html",
-  "devops-for-backend-engineers": "devops.html"
+  "devops-for-backend-engineers": "devops.html",
+  "why-is-prod-down-incident-lab": "prod-incidents.html"
 };
