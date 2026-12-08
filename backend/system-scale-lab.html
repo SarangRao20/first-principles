@@ -33,40 +33,40 @@
 </div>
 <div class="wrap" style="grid-template-columns:minmax(0,1fr);max-width:880px">
 <main style="max-width:800px;margin:0 auto">
-  <div class="kicker">System Design · Interactive Architecture</div>
-  <h1>How Systems Scale Under Load</h1>
+  <div class="kicker">System Design · Physical Intuition</div>
+  <h1>From One House to a Whole City</h1>
   <p class="summary">
-    <span class="hi">Traffic badhao aur switches toggle karke dekho: kab single Postgres melt hota hai, aur Redis Cache, Read Replicas, aur Sharding load ko kaise sambhalte hain.</span>
-    <span class="en">Dial up traffic and toggle components below to watch a single database saturate—and see how caching, read replicas, and sharding absorb the load in real time.</span>
+    <span class="hi">Servers ko ek <b>ghar aur kitchen</b> ki tarah samjho: jab hazaaron log ek hi darwaze par aate hain toh ghar jam ho jaata hai. Neeche traffic badhao aur dekho <b>Front Shelf (Cache)</b>, <b>Extra Kitchen (Replicas)</b>, aur <b>Naye Branches (Sharding)</b> kaise bheed sambhalte hain.</span>
+    <span class="en">Think of your backend as a <b>house &amp; kitchen</b>. When thousands knock on one door at once, the kitchen melts. Dial up traffic below and watch how a <b>Front Shelf (Cache)</b>, <b>Helper Kitchens (Replicas)</b>, and <b>New Branches (Sharding)</b> keep everyone served.</span>
   </p>
 
   <div class="lab-stage">
     <div class="lab-bar">
       <div class="rps-wrap">
-        <span>Traffic:</span>
+        <span>Visitors:</span>
         <input id="rps-slider" type="range" min="1" max="100" value="18" />
-        <span id="rps-val">1,800 RPS</span>
+        <span id="rps-val">1,800 / sec</span>
       </div>
       <div class="lab-pills">
-        <button id="tog-cache" class="t-pill" type="button">+ Redis Cache</button>
-        <button id="tog-rep" class="t-pill" type="button">+ Read Replicas</button>
-        <button id="tog-shard" class="t-pill" type="button">+ Sharding (3x)</button>
-        <button id="tog-spike" class="t-pill spike" type="button">Traffic Spike (3×)</button>
+        <button id="tog-cache" class="t-pill" type="button">+ Front Shelf (Redis)</button>
+        <button id="tog-rep" class="t-pill" type="button">+ Helper House (Replicas)</button>
+        <button id="tog-shard" class="t-pill" type="button">+ 3 Branches (Sharding)</button>
+        <button id="tog-spike" class="t-pill spike" type="button">Rush Hour (3×)</button>
       </div>
     </div>
 
-    <svg id="topo" class="topo-svg" viewBox="0 0 760 280"></svg>
+    <svg id="topo" class="topo-svg" viewBox="0 0 760 300"></svg>
 
     <div class="stats-row" id="stats-row"></div>
     <div class="say" id="topo-say" style="margin-top:12px"></div>
   </div>
 
-  <h2><span class="hi">Kab kya lagana chahiye?</span><span class="en">When to Add Each Layer</span></h2>
+  <h2><span class="hi">Ghar se Architecture tak</span><span class="en">From Houses to Real Architecture</span></h2>
   <div class="box">
     <ul>
-      <li><span class="hi"><b>Redis Cache:</b> Jab reads 80–95% hon — hot keys RAM se <code>0.5 ms</code> mein serve hoti hain, DB par load seedha 80% girta hai.</span><span class="en"><b>Redis Cache:</b> Best when reads are 80–95% — hot keys return in <code>0.5 ms</code> from RAM, shielding Postgres.</span></li>
-      <li><span class="hi"><b>Read Replicas:</b> Jab cache miss ya dynamic queries zyada hon — reads replicas par jaate hain, writes primary par.</span><span class="en"><b>Read Replicas:</b> Splits read traffic across follower DBs while writes stay on the primary.</span></li>
-      <li><span class="hi"><b>Sharding:</b> Jab <i>writes</i> ya data size ek machine ki limit cross kar de — keys ko shards par partition karo.</span><span class="en"><b>Sharding:</b> Needed when <i>write volume</i> or total storage outgrows a single primary node.</span></li>
+      <li><span class="hi"><b>Front Shelf = Redis Cache:</b> Roz bikne wali cheezein bahar shelf par rakho — 82% log andar kitchen (DB) jaaye bina <code>0.5 ms</code> mein laut jaate hain.</span><span class="en"><b>Front Shelf = Redis Cache:</b> Keep popular items on the front counter so 82% of visitors never walk into the main kitchen.</span></li>
+      <li><span class="hi"><b>Helper House = Read Replicas:</b> Jab shelf par item na ho, toh padhne/dekhne wale guests ko helper house bhejo — main ghar sirf naye writes handle karega.</span><span class="en"><b>Helper House = Read Replicas:</b> Send read-only guests to helper houses so the main house only handles writes.</span></li>
+      <li><span class="hi"><b>3 Branches = Sharding:</b> Jab writes itne badh jaayein ki ek ghar chhota pade, toh alag-alag mohalle (A–I, J–R, S–Z) mein 3 branches khol do.</span><span class="en"><b>3 Branches = Sharding:</b> When writes outgrow one house, split customers across 3 neighborhood branches by key.</span></li>
     </ul>
   </div>
 </main>
@@ -87,83 +87,83 @@
     const dbWrites = rps * (1 - readShare);
     const readNodes = state.rep ? 3 : 1;
     const writeNodes = state.shard ? 3 : 1;
-    const effectiveLoad = (dbReads / readNodes + dbWrites * 2.2 / writeNodes) / 22; // % of single node
-    const loadPct = Math.min(100, Math.round(effectiveLoad));
+    const loadPct = Math.min(100, Math.round((dbReads / readNodes + dbWrites * 2.2 / writeNodes) / 22));
     const lat = state.cache && loadPct < 80 ? Math.round(4 + loadPct * 0.25)
       : loadPct >= 90 ? Math.round(350 + (loadPct - 85) * 45)
       : Math.round(12 + loadPct * 0.8);
     return { rps, loadPct, lat, hitRate };
   }
 
+  function houseSvg(x, y, w, h, title, sub, stroke, fill, op = 1) {
+    const rx = x + w / 2;
+    return `
+      <g opacity="${op}">
+        <polygon points="${x - 6},${y + 18} ${rx},${y} ${x + w + 6},${y + 18}" fill="${fill}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/>
+        <rect x="${x}" y="${y + 18}" width="${w}" height="${h - 18}" rx="4" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+        <rect x="${rx - 10}" y="${y + h - 22}" width="20" height="22" rx="2" fill="var(--bg)" stroke="${stroke}" stroke-width="1.5"/>
+        <text x="${rx}" y="${y + 39}" text-anchor="middle" font-family="JetBrains Mono" font-size="11.5" font-weight="700" fill="var(--tx)">${title}</text>
+        <text x="${rx}" y="${y + 54}" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="var(--mut)">${sub}</text>
+      </g>
+    `;
+  }
+
   function renderTopo() {
     const m = metrics();
-    const dbStroke = m.loadPct >= 85 ? "var(--red)" : m.loadPct >= 55 ? "var(--amb)" : "var(--acc)";
-    const dbFill = m.loadPct >= 85 ? "var(--red-bg)" : "var(--card-2)";
-    const cacheStroke = state.cache ? "var(--acc)" : "var(--line)";
-    const cacheOp = state.cache ? "1" : "0.35";
-    const repOp = state.rep ? "1" : "0.22";
-    const shardOp = state.shard ? "1" : "0.22";
+    const hot = m.loadPct >= 85;
+    const dbStroke = hot ? "var(--red)" : m.loadPct >= 55 ? "var(--amb)" : "var(--acc)";
+    const dbFill = hot ? "var(--red-bg)" : "var(--card-2)";
 
     svg.innerHTML = `
-      <defs>
-        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--line-strong)"/>
-        </marker>
-      </defs>
-      <!-- Edges -->
-      <line x1="130" y1="140" x2="215" y2="140" stroke="var(--line-strong)" stroke-width="2" marker-end="url(#arr)"/>
-      <line x1="335" y1="140" x2="415" y2="80" stroke="${cacheStroke}" stroke-width="2" stroke-dasharray="${state.cache ? "0" : "5 5"}" opacity="${cacheOp}" marker-end="url(#arr)"/>
-      <line x1="335" y1="140" x2="415" y2="180" stroke="var(--line-strong)" stroke-width="2" marker-end="url(#arr)"/>
-      <line x1="545" y1="180" x2="615" y2="95" stroke="var(--acc)" stroke-width="1.8" opacity="${repOp}" marker-end="url(#arr)"/>
-      <line x1="545" y1="180" x2="615" y2="215" stroke="var(--amb)" stroke-width="1.8" opacity="${shardOp}" marker-end="url(#arr)"/>
+      <!-- Neighborhood Ground & Roads -->
+      <path d="M 105 160 L 210 160" stroke="var(--line-strong)" stroke-width="6" stroke-linecap="round"/>
+      <path d="M 210 160 Q 260 160 295 90" fill="none" stroke="${state.cache ? "var(--acc)" : "var(--line)"}" stroke-width="4" stroke-dasharray="${state.cache ? "0" : "5 5"}" opacity="${state.cache ? 1 : 0.35}"/>
+      <path d="M 210 160 L 385 160" stroke="var(--line-strong)" stroke-width="5" stroke-linecap="round"/>
+      <path d="M 505 160 Q 550 160 595 95" fill="none" stroke="var(--acc)" stroke-width="3.5" opacity="${state.rep ? 1 : 0.22}"/>
+      <path d="M 505 160 Q 550 160 595 225" fill="none" stroke="var(--amb)" stroke-width="3.5" opacity="${state.shard ? 1 : 0.22}"/>
 
-      <!-- Nodes -->
-      <rect x="20" y="110" width="110" height="60" rx="10" fill="var(--card-2)" stroke="var(--line-strong)" stroke-width="1.8"/>
-      <text x="75" y="137" text-anchor="middle" font-family="JetBrains Mono" font-size="13" font-weight="700" fill="var(--tx)">Clients</text>
-      <text x="75" y="155" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="var(--mut)">${m.rps.toLocaleString()}/s</text>
+      <!-- Street / Visitors -->
+      <rect x="20" y="128" width="90" height="64" rx="12" fill="var(--card-2)" stroke="var(--line-strong)" stroke-width="1.8"/>
+      <text x="65" y="156" text-anchor="middle" font-family="JetBrains Mono" font-size="12" font-weight="700" fill="var(--tx)">Street</text>
+      <text x="65" y="174" text-anchor="middle" font-family="JetBrains Mono" font-size="10.5" fill="var(--mut)">${m.rps.toLocaleString()}/s</text>
 
-      <rect x="215" y="110" width="120" height="60" rx="10" fill="var(--card-2)" stroke="var(--line-strong)" stroke-width="1.8"/>
-      <text x="275" y="137" text-anchor="middle" font-family="JetBrains Mono" font-size="13" font-weight="700" fill="var(--tx)">API / LB</text>
-      <text x="275" y="155" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="var(--mut)">Stateless</text>
+      <!-- Front Gate (API / LB) -->
+      ${houseSvg(175, 118, 86, 74, "Gate", "API / LB", "var(--line-strong)", "var(--card-2)", 1)}
 
-      <rect x="415" y="45" width="130" height="58" rx="10" fill="${state.cache ? "var(--tint)" : "var(--card-2)"}" stroke="${cacheStroke}" stroke-width="2" opacity="${cacheOp}"/>
-      <text x="480" y="71" text-anchor="middle" font-family="JetBrains Mono" font-size="13" font-weight="700" fill="var(--tx)">Redis Cache</text>
-      <text x="480" y="89" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="var(--grn-ink)">${state.cache ? "82% HIT (0.5ms)" : "Disabled"}</text>
+      <!-- Front Shelf (Redis Cache) -->
+      ${houseSvg(285, 32, 112, 78, "Front Shelf", state.cache ? "82% HIT" : "Off", state.cache ? "var(--acc)" : "var(--line)", state.cache ? "var(--tint)" : "var(--card-2)", state.cache ? 1 : 0.38)}
 
-      <rect x="415" y="150" width="130" height="62" rx="10" fill="${dbFill}" stroke="${dbStroke}" stroke-width="2.2"/>
-      <text x="480" y="177" text-anchor="middle" font-family="JetBrains Mono" font-size="13" font-weight="700" fill="var(--tx)">Primary DB</text>
-      <text x="480" y="196" text-anchor="middle" font-family="JetBrains Mono" font-size="11" font-weight="700" fill="${m.loadPct >= 85 ? "var(--red-ink)" : "var(--mut)"}">Load: ${m.loadPct}%</text>
+      <!-- Main House (Primary DB) -->
+      ${houseSvg(385, 114, 126, 86, "Main House", "Load " + m.loadPct + "%", dbStroke, dbFill, 1)}
+      ${hot ? `<text x="448" y="106" text-anchor="middle" font-family="JetBrains Mono" font-size="11" font-weight="700" fill="var(--red-ink)">🔥 OVERLOADED</text>` : ""}
 
-      <rect x="615" y="65" width="125" height="54" rx="10" fill="var(--card-2)" stroke="var(--acc)" stroke-width="1.8" opacity="${repOp}"/>
-      <text x="677" y="89" text-anchor="middle" font-family="JetBrains Mono" font-size="12" font-weight="700" fill="var(--tx)">Replicas (2x)</text>
-      <text x="677" y="106" text-anchor="middle" font-family="JetBrains Mono" font-size="10.5" fill="var(--mut)">${state.rep ? "Read offload" : "Off"}</text>
+      <!-- Helper House (Read Replicas) -->
+      ${houseSvg(595, 42, 130, 80, "Helper House", state.rep ? "Replicas (2x)" : "Off", "var(--acc)", "var(--card-2)", state.rep ? 1 : 0.25)}
 
-      <rect x="615" y="185" width="125" height="54" rx="10" fill="var(--card-2)" stroke="var(--amb)" stroke-width="1.8" opacity="${shardOp}"/>
-      <text x="677" y="209" text-anchor="middle" font-family="JetBrains Mono" font-size="12" font-weight="700" fill="var(--tx)">Shards (3x)</text>
-      <text x="677" y="226" text-anchor="middle" font-family="JetBrains Mono" font-size="10.5" fill="var(--mut)">${state.shard ? "Split writes" : "Off"}</text>
+      <!-- Neighborhood Branches (Shards) -->
+      ${houseSvg(595, 178, 130, 80, "3 Branches", state.shard ? "Sharded" : "Off", "var(--amb)", "var(--card-2)", state.shard ? 1 : 0.25)}
 
       <g id="pkt-layer"></g>
     `;
 
-    const loadCls = m.loadPct >= 85 ? "bad" : m.loadPct >= 55 ? "warn" : "ok";
+    const loadCls = hot ? "bad" : m.loadPct >= 55 ? "warn" : "ok";
     const latCls = m.lat >= 200 ? "bad" : m.lat >= 60 ? "warn" : "ok";
     document.getElementById("stats-row").innerHTML = `
-      <div class="st-card"><div class="st-k">Incoming</div><div class="st-v">${m.rps.toLocaleString()}/s</div></div>
-      <div class="st-card"><div class="st-k">DB Load</div><div class="st-v ${loadCls}">${m.loadPct}%</div></div>
-      <div class="st-card"><div class="st-k">p99 Latency</div><div class="st-v ${latCls}">${m.lat} ms</div></div>
-      <div class="st-card"><div class="st-k">Cache Hit</div><div class="st-v ok">${Math.round(m.hitRate * 100)}%</div></div>
+      <div class="st-card"><div class="st-k">Visitors</div><div class="st-v">${m.rps.toLocaleString()}/s</div></div>
+      <div class="st-card"><div class="st-k">House Load</div><div class="st-v ${loadCls}">${m.loadPct}%</div></div>
+      <div class="st-card"><div class="st-k">Wait Time</div><div class="st-v ${latCls}">${m.lat} ms</div></div>
+      <div class="st-card"><div class="st-k">Shelf Hits</div><div class="st-v ok">${Math.round(m.hitRate * 100)}%</div></div>
     `;
 
     let msgHi, msgEn;
-    if (m.loadPct >= 85) {
-      msgHi = "Warning: Primary DB saturate ho raha hai! Redis Cache ya Read Replicas on karke load girao.";
-      msgEn = "Warning: Primary DB is saturating! Toggle Redis Cache or Read Replicas to relieve pressure.";
+    if (hot) {
+      msgHi = "Bheed zyada hai! Main House jam ho raha hai — Front Shelf (Cache) ya Helper House on karo.";
+      msgEn = "Too many knocks on the Main House! Turn on the Front Shelf (Cache) or Helper House.";
     } else if (state.cache && m.loadPct < 45) {
-      msgHi = "Healthy: Redis zyada tar reads absorb kar raha hai, Primary DB bilkul thanda hai.";
-      msgEn = "Healthy: Redis absorbs most reads at 0.5ms, keeping the Primary DB cool.";
+      msgHi = "Smooth! Zyada tar visitors Front Shelf se hi khush hokar laut rahe hain.";
+      msgEn = "Smooth! Most visitors grab what they need from the Front Shelf without entering the kitchen.";
     } else {
-      msgHi = "System stable hai. Traffic slider badhao ya Spike test karo.";
-      msgEn = "System is stable. Increase traffic or trigger a 3× Spike to test bottlenecks.";
+      msgHi = "Abhi ghar sambhal raha hai. Visitors badhao ya Rush Hour try karo.";
+      msgEn = "The house is keeping up. Dial up visitors or hit Rush Hour to stress-test it.";
     }
     document.getElementById("topo-say").innerHTML = `<span class="hi">${msgHi}</span><span class="en">${msgEn}</span>`;
   }
@@ -189,24 +189,24 @@
       let html = "";
       for (let i = pkts.length - 1; i >= 0; i--) {
         const p = pkts[i];
-        p.t += dt * 0.95;
+        p.t += dt * 0.9;
         if (p.t >= 1) { pkts.splice(i, 1); continue; }
         let x, y;
-        if (p.t < 0.35) {
-          const u = p.t / 0.35;
-          x = 130 + u * 85; y = 140;
+        if (p.t < 0.3) {
+          const u = p.t / 0.3;
+          x = 110 + u * 70; y = 160;
         } else if (p.toCache) {
-          const u = (p.t - 0.35) / 0.65;
-          x = 335 + u * 80; y = 140 - u * 60;
-        } else if (p.t < 0.7 || (!p.toRep && !p.toShard)) {
-          const u = (p.t - 0.35) / 0.65;
-          x = 335 + u * 80; y = 140 + u * 40;
+          const u = (p.t - 0.3) / 0.7;
+          x = 180 + u * 115; y = 160 - u * 85;
+        } else if (p.t < 0.68 || (!p.toRep && !p.toShard)) {
+          const u = (p.t - 0.3) / 0.7;
+          x = 180 + u * 210; y = 160;
         } else {
-          const u = (p.t - 0.7) / 0.3;
-          x = 545 + u * 70;
-          y = p.toRep ? 180 - u * 85 : 180 + u * 35;
+          const u = (p.t - 0.68) / 0.32;
+          x = 505 + u * 90;
+          y = p.toRep ? 160 - u * 75 : 160 + u * 65;
         }
-        html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="${p.color}"/>`;
+        html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.8" fill="${p.color}"/>`;
       }
       layer.innerHTML = html;
     }
@@ -215,7 +215,7 @@
 
   document.getElementById("rps-slider").oninput = (e) => {
     state.baseRps = Number(e.target.value) * 100;
-    document.getElementById("rps-val").textContent = `${state.baseRps.toLocaleString()} RPS`;
+    document.getElementById("rps-val").textContent = `${state.baseRps.toLocaleString()} / sec`;
     renderTopo();
   };
   const bindTog = (id, key) => {
