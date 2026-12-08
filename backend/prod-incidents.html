@@ -3,24 +3,16 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>32. Why Is Prod Down? (Incident Lab) — Backend from First Principles</title>
+<title>31. Why Is Prod Down? (Incident Lab) — Backend from First Principles</title>
 <link rel="stylesheet" href="lesson.css?v=20261206" />
 <style>
-  .inc-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
-  .inc-tab{font:500 13px var(--ui);padding:7px 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--soft);color:var(--tx);cursor:pointer;transition:all .15s}
-  .inc-tab.on{background:var(--green-pop);border-color:var(--acc);color:var(--tx);font-weight:700}
-  .metrics-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
-  @media(max-width:640px){.metrics-row{grid-template-columns:1fr}}
-  .m-box{padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--soft);font-family:var(--ui)}
-  .m-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
-  .m-val{font-size:20px;font-weight:700;margin-top:4px;color:var(--tx)}
-  .m-val.bad{color:var(--red-ink)}
-  .m-val.ok{color:var(--grn-ink)}
-  .opts-col{display:flex;flex-direction:column;gap:8px;margin-top:12px}
-  .opt-btn{text-align:left;padding:11px 14px;border:1px solid var(--line-strong);border-radius:8px;background:var(--card-2);color:var(--tx);font:14px/1.45 var(--sans);cursor:pointer;transition:border-color .15s,background .15s}
-  .opt-btn:hover{background:var(--hover-bg)}
-  .opt-btn.right{background:var(--tint);border-color:var(--acc);color:var(--grn-ink)}
-  .opt-btn.wrong{background:var(--red-bg);border-color:var(--red);color:var(--red-ink)}
+  .inc-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  .inc-tab{font:600 12.5px var(--ui);padding:7px 12px;border-radius:999px;border:1px solid var(--line-strong);background:var(--card-2);color:var(--tx);cursor:pointer}
+  .inc-tab.on{background:var(--green-pop);border-color:var(--acc)}
+  .inc-svg{width:100%;height:auto;display:block;border-radius:10px;background:var(--bg);border:1px solid var(--line);margin:12px 0}
+  .fix-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}
+  .fix-btn{font:600 13px var(--ui);padding:8px 16px;border-radius:8px;border:1px solid var(--acc);background:var(--green-pop);color:var(--tx);cursor:pointer}
+  .fix-btn.on{background:var(--tint);color:var(--grn-ink)}
 </style>
 </head>
 <body>
@@ -32,42 +24,28 @@
 <div class="wrap">
 <aside class="course" id="course"></aside>
 <main>
-  <div class="kicker">Chapter 32 · Production Debugging</div>
+  <div class="kicker">Chapter 31 · Production Debugging</div>
   <h1>Why Is Prod Down? (Incident Lab)</h1>
   <p class="summary">
-    <span class="hi">Definitions yaad rakhna ek baat hai, aur raat ke 2 baje pager bajne par root cause pakadna bilkul alag baat. Neeche 5 real production outages simulate karo — symptoms dekho aur sahi fix lagao.</span>
-    <span class="en">Memorizing definitions is one thing; diagnosing a 2 AM outage is another. Walk through 5 real production incidents below — read the telemetry and pick the real fix.</span>
+    <span class="hi">Har outage ek feedback loop hota hai. Neeche real-time packet flow dekho aur ek toggle se fix apply karke dekho system kaise stabilize hota hai.</span>
+    <span class="en">Every outage is an amplifying loop. Watch the live request flow below and toggle the fix to see how the bottleneck clears.</span>
   </p>
 
   <div class="sim">
     <div class="sim-hd">
-      <strong>Interactive Outage Simulator</strong>
-      <div class="sim-ctl">
-        <button id="reset-inc" type="button">Re-break Prod</button>
-      </div>
+      <strong>Live Incident Visualizer</strong>
+      <div class="sim-ctl"><button id="reset-inc" type="button">Break Prod Again</button></div>
     </div>
     <div class="sim-bd">
       <div class="inc-tabs" id="inc-tabs"></div>
-      <div id="inc-stage"></div>
+      <div id="inc-info"></div>
+      <svg id="inc-svg" class="inc-svg" viewBox="0 0 680 180"></svg>
+      <div class="fix-bar">
+        <button id="fix-btn" class="fix-btn" type="button"></button>
+        <span id="inc-metric" style="font:600 13px var(--ui)"></span>
+      </div>
+      <div class="say" id="inc-say" style="margin-top:12px"></div>
     </div>
-  </div>
-
-  <h2><span class="hi">Production debugging ka 3-step rule</span><span class="en">The 3-Step Debugging Rule</span></h2>
-  <div class="box">
-    <ul>
-      <li>
-        <span class="hi"><b>1. Blast radius dekho:</b> Kya sirf ek route slow hai ya poora DB CPU 100% hai?</span>
-        <span class="en"><b>1. Check blast radius:</b> Is one endpoint slow, or is the shared Postgres pool at 100%?</span>
-      </li>
-      <li>
-        <span class="hi"><b>2. Feedback loops dhoondho:</b> Outages aksar retries, missing timeouts, ya cache expiry se multiply hote hain.</span>
-        <span class="en"><b>2. Look for amplifying loops:</b> Outages usually spiral from blind retries, missing timeouts, or synchronized cache expiry.</span>
-      </li>
-      <li>
-        <span class="hi"><b>3. Pehle bleeding roko, baad mein root fix:</b> Shed load / rate-limit / rollback first; refactor later.</span>
-        <span class="en"><b>3. Stop the bleeding first:</b> Roll back, shed load, or cap concurrency before refactoring.</span>
-      </li>
-    </ul>
   </div>
 
   <div class="foot">
@@ -81,121 +59,113 @@
 <script src="lesson.js?v=20261206"></script>
 <script>
 (() => {
-  const INCIDENTS = [
+  const INC = [
     {
-      id: "stampede",
       tab: "01. Cache Stampede",
-      titleHi: "Subah 9:00 AM par Redis key expire hui — Postgres CPU 100%",
-      titleEn: "9:00 AM Hot Key Expired — Postgres CPU Spikes to 100%",
-      symHi: "Homepage feed ka Redis key 5-min TTL ke baad ek saath expire hua. 4,000 concurrent requests ko cache miss mila aur sabne ek hi heavy SQL query DB par maar di.",
-      symEn: "The homepage Redis key expired after its 5-min TTL. 4,000 concurrent requests saw a miss and fired the same heavy SQL query at Postgres simultaneously.",
-      bad: { p99: "6,400 ms", db: "100% CPU", err: "504 Timeout" },
-      ok:  { p99: "14 ms", db: "12% CPU", err: "0.0%" },
-      opts: [
-        { hi: "DB connection pool size 20 se 2,000 kar do", en: "Increase DB connection pool from 20 to 2,000", win: false, whyHi: "Pool badhane se 2,000 queries ek saath DB ko aur fast crash karengi.", whyEn: "More connections just let 2,000 heavy queries crush Postgres faster." },
-        { hi: "Singleflight / Distributed Mutex lock + jittered TTL lagao", en: "Use Singleflight / Mutex lock on miss + jittered TTL", win: true, whyHi: "Sirf 1 request DB se fresh value laayegi aur cache warm karegi; baaki 3,999 wait ya stale read karengi.", whyEn: "Only 1 request recomputes from Postgres while the other 3,999 coalesce or read stale." },
-        { hi: "Cache completely hata ke sirf Postgres par chalao", en: "Remove Redis and query Postgres directly", win: false, whyHi: "Postgres 4,000 req/s heavy feed join nahi jhel paayega.", whyEn: "Postgres cannot sustain 4,000 req/s of un-cached feed joins." }
-      ]
+      mid: "Redis (Expired)", midOk: "Redis (Singleflight)",
+      end: "Postgres DB",
+      fixHi: "Apply Fix: Singleflight Mutex + Jitter", fixEn: "Apply Fix: Singleflight Mutex + Jitter",
+      badMetric: "p99: 6,400ms · DB: 100%", okMetric: "p99: 14ms · DB: 12%",
+      sayHi: "Bina lock ke 4,000 misses ek saath DB par jaate hain. Singleflight sirf 1 request ko DB bhejta hai.",
+      sayEn: "Without coalescing, 4,000 simultaneous misses hit Postgres. Singleflight lets only 1 request recompute."
     },
     {
-      id: "nplus1",
-      tab: "02. N+1 Queries",
-      titleHi: "/orders endpoint par 20 items dikhane mein 3.2 seconds lag rahe hain",
-      titleEn: "/orders Takes 3.2s Just to Render 20 Items",
-      symHi: "Logs mein dikh raha hai ek request mein 1 query orders ke liye aur phir har order ke customer naam ke liye 200 alag `SELECT * FROM users WHERE id = ?` chal rahi hain.",
-      symEn: "Traces show 1 query fetching orders followed by 200 sequential `SELECT * FROM users WHERE id = ?` round-trips inside a loop.",
-      bad: { p99: "3,200 ms", db: "201 queries/req", err: "Slow" },
-      ok:  { p99: "18 ms", db: "2 queries/req", err: "0.0%" },
-      opts: [
-        { hi: "User IDs collect karke ek `WHERE id IN (...)` ya JOIN query chalao", en: "Batch user IDs with `WHERE id IN (...)` or a single JOIN", win: true, whyHi: "201 network round-trips ki jagah sirf 1–2 queries! Latency seedha 3.2s se 18ms par aa gayi.", whyEn: "Replaces 201 sequential round-trips with 2 fast indexed queries." },
-        { hi: "Order table par JSON string store kar lo", en: "Store entire user object as raw JSON in every order row", win: false, whyHi: "User email/name change hone par har purane order mein stale data rahega.", whyEn: "Denormalizing blindly breaks updates when user details change." }
-      ]
+      tab: "02. Retry Storm",
+      mid: "Caller Retries (4×)", midOk: "Jitter + Circuit Breaker",
+      end: "Payment Service",
+      fixHi: "Apply Fix: Backoff + Circuit Breaker", fixEn: "Apply Fix: Backoff + Circuit Breaker",
+      badMetric: "Traffic: 4.2× · 68% 503", okMetric: "Traffic: 1.0× · 0.1% err",
+      sayHi: "Blind retries down service ko aur crush karte hain. Backoff + jitter load ko spread kar deta hai.",
+      sayEn: "Blind retries multiply load 4× on a struggling service. Jittered backoff + circuit breaking lets it recover."
     },
     {
-      id: "retrystorm",
-      tab: "03. Retry Storm",
-      titleHi: "Chhota 2-second network blip hua, ab poora cluster 20 minute se down hai",
-      titleEn: "A 2-Second Blip Turned Into a 20-Minute Outage",
-      symHi: "Upstream payment service 2s ke liye slow hui. Har client aur microservice ne turant 3 immediate retries maare, jisse traffic 4x badh gaya aur service kabhi recover hi nahi ho paayi.",
-      symEn: "A brief slowdown triggered 3 immediate retries across every caller, multiplying load 4x and pinning the recovering service down.",
-      bad: { p99: "Timeout", db: "4.2x Traffic", err: "68% 503" },
-      ok:  { p99: "45 ms", db: "1.0x Normal", err: "0.1%" },
-      opts: [
-        { hi: "Retry count 3 se badha ke 10 kar do", en: "Increase retries from 3 to 10", win: false, whyHi: "Aur zyada retries traffic ko 11x karke outage permanent kar dengi.", whyEn: "More retries amplify traffic 11x and keep the service crushed." },
-        { hi: "Exponential Backoff + Full Jitter + Circuit Breaker lagao", en: "Add Exponential Backoff + Full Jitter + Circuit Breaker", win: true, whyHi: "Jitter thundering herd ko spread karta hai, aur Circuit Breaker down service ko saans lene ka time deta hai.", whyEn: "Jitter spreads retries out and the circuit breaker gives the dependency room to recover." }
-      ]
+      tab: "03. N+1 Queries",
+      mid: "ORM Loop (200×)", midOk: "Batch IN Query (2×)",
+      end: "Postgres DB",
+      fixHi: "Apply Fix: WHERE id IN (...) Batch", fixEn: "Apply Fix: WHERE id IN (...) Batch",
+      badMetric: "201 queries/req · 3,200ms", okMetric: "2 queries/req · 18ms",
+      sayHi: "Loop ke andar 200 sequential SQL calls latency kill karti hain; ek batch IN query sab ek saath laati hai.",
+      sayEn: "200 sequential round-trips inside a loop kill latency; batching with `WHERE id IN (...)` drops it to 18ms."
     },
     {
-      id: "idempotency",
       tab: "04. Double Charge",
-      titleHi: "Slow 4G par user ne Pay dabaya — card 2 baar charge ho gaya",
-      titleEn: "User on Flaky 4G Was Charged Twice for One Order",
-      symHi: "Client ka request server tak pahuncha aur charge ho gaya, lekin response network mein drop ho gaya. Client ne retry kiya aur server ne naya charge create kar diya.",
-      symEn: "The first POST succeeded on the server, the response dropped on flaky 4G, and the client's retry created a second payment.",
-      bad: { p99: "410 ms", db: "2 Charges", err: "Refund Ticket" },
-      ok:  { p99: "42 ms", db: "1 Charge", err: "Safe Replay" },
-      opts: [
-        { hi: "Frontend button disable kar do", en: "Just disable the Pay button in React", win: false, whyHi: "Network retries, browser refresh, ya mobile app timeouts frontend disable se nahi rukte.", whyEn: "UI button state cannot prevent network-level retries or app restarts." },
-        { hi: "`Idempotency-Key` header store karo aur duplicate key par saved response return karo", en: "Require `Idempotency-Key` and replay the stored result on retry", win: true, whyHi: "Server same key dekh ke dubara charge nahi karega — pehle wale charge ka hi result wapas bhej dega.", whyEn: "The server deduplicates by key and safely returns the original result." }
-      ]
-    },
-    {
-      id: "corsput",
-      tab: "05. CORS PUT Fail",
-      titleHi: "GET /profile chalta hai, lekin PUT /profile sirf browser mein fail hota hai",
-      titleEn: "GET /profile Works, But PUT /profile Fails Only in Browser",
-      symHi: "Postman aur curl se `PUT /profile` 200 OK deta hai. Browser mein `OPTIONS` preflight request jaati hai aur CORS error aata hai.",
-      symEn: "`PUT /profile` returns 200 OK in curl/Postman, but browsers fail on the `OPTIONS` preflight.",
-      bad: { p99: "Blocked", db: "0 Server Hits", err: "CORS Error" },
-      ok:  { p99: "22 ms", db: "200 OK", err: "Allowed" },
-      opts: [
-        { hi: "`OPTIONS` handler add karke `Access-Control-Allow-Methods: PUT` & `Allow-Headers` bhejo", en: "Respond to `OPTIONS` with `Access-Control-Allow-Methods: PUT` & `Allow-Headers`", win: true, whyHi: "GET simple request hai, lekin PUT aur JSON headers par browser pehle OPTIONS preflight poochta hai.", whyEn: "GET is a simple request; PUT triggers an OPTIONS preflight that must explicitly allow the method & headers." },
-        { hi: "Frontend se Axios hata ke fetch use karo", en: "Switch from Axios to native fetch", win: false, whyHi: "CORS browser ka security rule hai — library badalne se kuch nahi badlega.", whyEn: "CORS is enforced by the browser regardless of HTTP client library." }
-      ]
+      mid: "Retry (No Key)", midOk: "Idempotency-Key",
+      end: "Ledger DB",
+      fixHi: "Apply Fix: Idempotency-Key Replay", fixEn: "Apply Fix: Idempotency-Key Replay",
+      badMetric: "2 Charges Created", okMetric: "1 Charge · Safe Replay",
+      sayHi: "Flaky network par client retry kare toh Idempotency-Key server ko batati hai ki pehle wala result hi wapas bhejo.",
+      sayEn: "On flaky retries, `Idempotency-Key` lets the server replay the original charge instead of billing twice."
     }
   ];
 
-  let active = 0, fixed = false, picked = -1;
-  const tabsEl = document.getElementById("inc-tabs");
-  const stageEl = document.getElementById("inc-stage");
+  let active = 0, fixed = false, lastT = 0, acc = 0;
+  const pkts = [];
 
-  function draw() {
-    const cur = INCIDENTS[active];
-    tabsEl.innerHTML = INCIDENTS.map((x, i) =>
+  function drawStatic() {
+    const c = INC[active];
+    document.getElementById("inc-tabs").innerHTML = INC.map((x, i) =>
       `<button class="inc-tab ${i === active ? "on" : ""}" data-i="${i}" type="button">${x.tab}</button>`
     ).join("");
-    tabsEl.querySelectorAll("button").forEach(b => b.onclick = () => {
-      active = Number(b.dataset.i); fixed = false; picked = -1; draw();
+    document.getElementById("inc-tabs").querySelectorAll("button").forEach(b => b.onclick = () => {
+      active = Number(b.dataset.i); fixed = false; pkts.length = 0; drawStatic();
     });
-    const m = fixed ? cur.ok : cur.bad;
-    const cls = fixed ? "ok" : "bad";
-    const chosen = picked >= 0 ? cur.opts[picked] : null;
-    stageEl.innerHTML = `
-      <h3 style="margin:0 0 8px"><span class="hi">${cur.titleHi}</span><span class="en">${cur.titleEn}</span></h3>
-      <p style="margin:0;color:var(--tx-2)"><span class="hi">${cur.symHi}</span><span class="en">${cur.symEn}</span></p>
-      <div class="metrics-row">
-        <div class="m-box"><div class="m-lbl">p99 Latency</div><div class="m-val ${cls}">${m.p99}</div></div>
-        <div class="m-box"><div class="m-lbl">Load / DB</div><div class="m-val ${cls}">${m.db}</div></div>
-        <div class="m-box"><div class="m-lbl">Status</div><div class="m-val ${cls}">${m.err}</div></div>
-      </div>
-      <div class="opts-col">
-        ${cur.opts.map((o, i) => {
-          let c = "opt-btn";
-          if (picked === i) c += o.win ? " right" : " wrong";
-          return `<button class="${c}" data-o="${i}" type="button"><span class="hi">${o.hi}</span><span class="en">${o.en}</span></button>`;
-        }).join("")}
-      </div>
-      ${chosen ? `<div class="say" style="margin-top:12px"><span class="hi">${chosen.whyHi}</span><span class="en">${chosen.whyEn}</span></div>` : ""}
+    const fb = document.getElementById("fix-btn");
+    fb.classList.toggle("on", fixed);
+    fb.innerHTML = `<span class="hi">${fixed ? "✓ Fix Active" : c.fixHi}</span><span class="en">${fixed ? "✓ Fix Active" : c.fixEn}</span>`;
+    fb.onclick = () => { fixed = !fixed; drawStatic(); };
+
+    const mEl = document.getElementById("inc-metric");
+    mEl.textContent = fixed ? c.okMetric : c.badMetric;
+    mEl.style.color = fixed ? "var(--grn-ink)" : "var(--red-ink)";
+
+    document.getElementById("inc-say").innerHTML = `<span class="hi">${c.sayHi}</span><span class="en">${c.sayEn}</span>`;
+
+    const midLbl = fixed ? c.midOk : c.mid;
+    const endStroke = fixed ? "var(--acc)" : "var(--red)";
+    const endFill = fixed ? "var(--tint)" : "var(--red-bg)";
+    document.getElementById("inc-svg").innerHTML = `
+      <line x1="145" y1="90" x2="255" y2="90" stroke="var(--line-strong)" stroke-width="2"/>
+      <line x1="425" y1="90" x2="525" y2="90" stroke="${endStroke}" stroke-width="2"/>
+      <rect x="25" y="58" width="120" height="64" rx="10" fill="var(--card-2)" stroke="var(--line-strong)" stroke-width="1.8"/>
+      <text x="85" y="94" text-anchor="middle" font-family="JetBrains Mono" font-size="13" font-weight="700" fill="var(--tx)">Clients</text>
+      <rect x="255" y="58" width="170" height="64" rx="10" fill="var(--card-2)" stroke="${fixed ? "var(--acc)" : "var(--amb)"}" stroke-width="2"/>
+      <text x="340" y="94" text-anchor="middle" font-family="JetBrains Mono" font-size="12" font-weight="700" fill="var(--tx)">${midLbl}</text>
+      <rect x="525" y="58" width="130" height="64" rx="10" fill="${endFill}" stroke="${endStroke}" stroke-width="2.2"/>
+      <text x="590" y="94" text-anchor="middle" font-family="JetBrains Mono" font-size="12.5" font-weight="700" fill="var(--tx)">${c.end}</text>
+      <g id="inc-pkts"></g>
     `;
-    stageEl.querySelectorAll(".opt-btn").forEach(b => b.onclick = () => {
-      picked = Number(b.dataset.o);
-      fixed = !!cur.opts[picked].win;
-      draw();
-    });
   }
 
-  document.getElementById("reset-inc").onclick = () => { fixed = false; picked = -1; draw(); };
-  draw();
+  function tick(ts) {
+    if (!lastT) lastT = ts;
+    const dt = Math.min(0.05, (ts - lastT) / 1000);
+    lastT = ts;
+    const rate = fixed ? 2.2 : 11;
+    acc += dt * rate;
+    while (acc >= 1) {
+      acc -= 1;
+      pkts.push({ t: 0, stopMid: fixed && Math.random() < 0.72 });
+    }
+    const g = document.getElementById("inc-pkts");
+    if (g) {
+      let h = "";
+      for (let i = pkts.length - 1; i >= 0; i--) {
+        const p = pkts[i];
+        p.t += dt * (fixed ? 0.9 : 1.3);
+        const maxT = p.stopMid ? 0.52 : 1;
+        if (p.t >= maxT) { pkts.splice(i, 1); continue; }
+        const x = 145 + (p.t / 1) * 380;
+        const col = fixed ? "var(--acc)" : "var(--red)";
+        h += `<circle cx="${x.toFixed(1)}" cy="90" r="4.5" fill="${col}"/>`;
+      }
+      g.innerHTML = h;
+    }
+    requestAnimationFrame(tick);
+  }
+
+  document.getElementById("reset-inc").onclick = () => { fixed = false; pkts.length = 0; drawStatic(); };
+  drawStatic();
+  requestAnimationFrame(tick);
 })();
 </script>
 </body>
