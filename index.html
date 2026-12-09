@@ -1867,6 +1867,7 @@ if (!state.activity) state.activity = {};
 if (!state.notes) state.notes = {};
 if (!state.dailyDone) state.dailyDone = {};
 if (!state.brute) state.brute = {};
+if (!state.credited) state.credited = {};
 
 function todayStr() {
   const d = new Date();
@@ -2155,6 +2156,9 @@ function render() {
              <span>${safeName}</span>
              <span class="material-symbols-outlined text-on-surface-variant shrink-0" style="font-size: 14px;">open_in_new</span>
            </a>`;
+      const notePreview = hasNote
+        ? `<button type="button" onclick="openNotesModal('${slug}', '${safeName.replace(/'/g, "\\'")}')" class="mt-1 block max-w-full text-left font-body-sm text-[12px] text-secondary truncate hover:underline" title="Edit approach note">📝 ${escapeHtml(state.notes[slug].replace(/\s+/g, " ").trim())}</button>`
+        : "";
       rows.push(`
         <div class="problem-row grid grid-cols-1 md:grid-cols-12 items-start md:items-center gap-2 md:gap-0 px-space-md py-3 bg-background hover:bg-surface-container-high transition-colors duration-150 ${isDone ? "opacity-60" : ""}">
           <div class="md:col-span-1 flex items-center gap-1.5">
@@ -2171,8 +2175,9 @@ function render() {
                 : "border-outline-variant/40 text-on-surface-variant hover:text-on-surface"
             }" type="button">B</button>` : ""}
           </div>
-          <div class="md:col-span-4 flex items-center flex-wrap gap-1 pr-2">
-            ${titleHtml}
+          <div class="md:col-span-4 flex flex-col items-start min-w-0 pr-2">
+            <div class="flex items-center flex-wrap gap-1">${titleHtml}</div>
+            ${notePreview}
           </div>
           <div class="md:col-span-3 pr-2">
             <span class="inline-flex items-center px-2 py-0.5 rounded font-label-sm text-label-sm bg-surface-container-high text-on-surface-variant border border-outline-variant">${safeAlgo}</span>
@@ -2236,27 +2241,43 @@ window.openNotesModal = function(slug, title) {
   modal.onclick = (e) => { if (e.target === modal) close(); };
 };
 
+function creditActivity(slug) {
+  if (!state.credited) state.credited = {};
+  if (state.credited[slug]) return;
+  const today = todayStr();
+  state.credited[slug] = today;
+  state.activity[today] = (state.activity[today] || 0) + 1;
+}
+
+function uncreditActivity(slug) {
+  if (!state.credited || !state.credited[slug]) return;
+  const d = state.credited[slug];
+  if (state.activity[d] > 0) state.activity[d]--;
+  delete state.credited[slug];
+}
+
 window.toggleBrute = function(slug) {
   if (!state.brute) state.brute = {};
   if (state.brute[slug]) {
     delete state.brute[slug];
+    if (!state.done[slug]) uncreditActivity(slug);
   } else {
     state.brute[slug] = true;
     delete state.done[slug];
+    creditActivity(slug);
   }
   saveState();
   render();
 };
 
 window.toggleDone = function(slug) {
-  const today = todayStr();
   if (state.done[slug]) {
     delete state.done[slug];
-    if (state.activity[today] > 0) state.activity[today]--;
+    if (!state.brute?.[slug]) uncreditActivity(slug);
   } else {
     state.done[slug] = true;
     if (state.brute) delete state.brute[slug];
-    state.activity[today] = (state.activity[today] || 0) + 1;
+    creditActivity(slug);
   }
   saveState();
   render();
@@ -2701,6 +2722,7 @@ async function findExistingGist() {
   if (!state.gistToken) return null;
   try {
     const res = await fetch("https://api.github.com/gists?per_page=100", {
+      cache: "no-store",
       headers: { Authorization: `Bearer ${state.gistToken}`, Accept: "application/vnd.github+json" }
     });
     if (!res.ok) return null;
@@ -2713,51 +2735,58 @@ async function findExistingGist() {
   }
 }
 
+let gistPushInFlight = null;
 async function pushToGist() {
   if (!state.gistToken) return;
-  updateGistLabel("Syncing...");
-  if (!state.gistId) {
-    const foundId = await findExistingGist();
-    if (foundId) {
-      state.gistId = foundId;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
-  }
-  const payload = {
-    description: "DSA Tracker Progress Backup",
-    public: false,
-    files: {
-      "dsa-progress.json": {
-        content: JSON.stringify({ done: state.done, brute: state.brute, rev: state.rev, notes: state.notes, dailyDone: state.dailyDone, activity: state.activity, lcUser: state.lcUser }, null, 2)
-      }
-    }
-  };
-  try {
-    const url = state.gistId
-      ? `https://api.github.com/gists/${state.gistId}`
-      : "https://api.github.com/gists";
-    const res = await fetch(url, {
-      method: state.gistId ? "PATCH" : "POST",
-      headers: {
-        Authorization: `Bearer ${state.gistToken}`,
-        Accept: "application/vnd.github+json",
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(payload)
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (!state.gistId && data.id) {
-        state.gistId = data.id;
+  if (gistPushInFlight) return gistPushInFlight;
+  gistPushInFlight = (async () => {
+    updateGistLabel("Syncing...");
+    if (!state.gistId) {
+      const foundId = await findExistingGist();
+      if (foundId) {
+        state.gistId = foundId;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       }
-      updateGistLabel("Synced");
-    } else {
-      updateGistLabel("Err");
     }
-  } catch {
-    updateGistLabel("Offline");
-  }
+    const payload = {
+      description: "DSA Tracker Progress Backup",
+      public: false,
+      files: {
+        "dsa-progress.json": {
+          content: JSON.stringify({ done: state.done, brute: state.brute, credited: state.credited, rev: state.rev, notes: state.notes, dailyDone: state.dailyDone, activity: state.activity, lcUser: state.lcUser }, null, 2)
+        }
+      }
+    };
+    try {
+      const url = state.gistId
+        ? `https://api.github.com/gists/${state.gistId}`
+        : "https://api.github.com/gists";
+      const res = await fetch(url, {
+        method: state.gistId ? "PATCH" : "POST",
+        headers: {
+          Authorization: `Bearer ${state.gistToken}`,
+          Accept: "application/vnd.github+json",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (!state.gistId && data.id) {
+          state.gistId = data.id;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+        updateGistLabel("Synced");
+      } else {
+        updateGistLabel("Err");
+      }
+    } catch {
+      updateGistLabel("Offline");
+    } finally {
+      gistPushInFlight = null;
+    }
+  })();
+  return gistPushInFlight;
 }
 
 async function pullFromGist() {
@@ -2769,6 +2798,7 @@ async function pullFromGist() {
   }
   try {
     const res = await fetch(`https://api.github.com/gists/${state.gistId}`, {
+      cache: "no-store",
       headers: { Authorization: `Bearer ${state.gistToken}`, Accept: "application/vnd.github+json" }
     });
     if (!res.ok) return false;
@@ -2778,6 +2808,7 @@ async function pullFromGist() {
       const parsed = JSON.parse(raw);
       if (parsed.done) state.done = { ...parsed.done, ...state.done };
       if (parsed.brute) state.brute = { ...parsed.brute, ...state.brute };
+      if (parsed.credited) state.credited = { ...parsed.credited, ...state.credited };
       if (parsed.rev) state.rev = { ...parsed.rev, ...state.rev };
       if (parsed.notes) state.notes = { ...parsed.notes, ...state.notes };
       if (parsed.dailyDone) state.dailyDone = { ...parsed.dailyDone, ...state.dailyDone };
