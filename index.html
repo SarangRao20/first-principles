@@ -687,7 +687,8 @@
           <div class="inline-flex items-center gap-0.5 p-0.5 bg-surface-container-low border border-outline-variant rounded-lg" id="status-filter">
             <button class="filter-status-btn filter-pill is-active px-2.5 py-1 rounded-md text-label-lg font-label-lg transition-all duration-150" data-status="all" type="button">All</button>
             <button class="filter-status-btn filter-pill px-2.5 py-1 rounded-md text-label-lg font-label-lg text-on-surface-variant hover:text-on-surface transition-all duration-150" data-status="todo" type="button">Todo</button>
-            <button class="filter-status-btn filter-pill px-2.5 py-1 rounded-md text-label-lg font-label-lg text-on-surface-variant hover:text-on-surface transition-all duration-150" data-status="done" type="button">Done</button>
+            <button class="filter-status-btn filter-pill px-2.5 py-1 rounded-md text-label-lg font-label-lg text-on-surface-variant hover:text-on-surface transition-all duration-150" data-status="brute" type="button">Brute</button>
+            <button class="filter-status-btn filter-pill px-2.5 py-1 rounded-md text-label-lg font-label-lg text-on-surface-variant hover:text-on-surface transition-all duration-150" data-status="done" type="button">Optimal</button>
             <button class="filter-status-btn filter-pill px-2.5 py-1 rounded-md text-label-lg font-label-lg text-on-surface-variant hover:text-on-surface transition-all duration-150" data-status="rev" type="button">Revision</button>
           </div>
 
@@ -1865,6 +1866,7 @@ if (!state) {
 if (!state.activity) state.activity = {};
 if (!state.notes) state.notes = {};
 if (!state.dailyDone) state.dailyDone = {};
+if (!state.brute) state.brute = {};
 
 function todayStr() {
   const d = new Date();
@@ -2132,11 +2134,13 @@ function render() {
       const [name, diff, algo, hint, customUrl] = item;
       const slug = slugify(name);
       const isDone = !!state.done[slug];
+      const isBrute = !!state.brute[slug] && !isDone;
       const isRev = !!state.rev[slug];
       const hasNote = !!(state.notes && state.notes[slug] && state.notes[slug].trim());
 
       if (statusFilter === "done" && !isDone) return;
-      if (statusFilter === "todo" && isDone) return;
+      if (statusFilter === "brute" && !isBrute) return;
+      if (statusFilter === "todo" && (isDone || isBrute)) return;
       if (statusFilter === "rev" && !isRev) return;
       if (diffFilter !== "all" && diff !== diffFilter) return;
       if (q && !name.toLowerCase().includes(q) && !algo.toLowerCase().includes(q) && !hint.toLowerCase().includes(q) && !sec.title.toLowerCase().includes(q)) return;
@@ -2153,14 +2157,19 @@ function render() {
            </a>`;
       rows.push(`
         <div class="problem-row grid grid-cols-1 md:grid-cols-12 items-start md:items-center gap-2 md:gap-0 px-space-md py-3 bg-background hover:bg-surface-container-high transition-colors duration-150 ${isDone ? "opacity-60" : ""}">
-          <div class="md:col-span-1 flex items-center">
-            <button onclick="toggleDone('${slug}')" aria-label="Mark ${safeName} as done" class="w-4 h-4 rounded border flex items-center justify-center transition-colors duration-150 ${
+          <div class="md:col-span-1 flex items-center gap-1.5">
+            <button onclick="toggleDone('${slug}')" title="${isDone ? "Optimal done" : "Mark Optimal done"}" aria-label="Mark ${safeName} optimal done" class="w-4 h-4 rounded border flex items-center justify-center transition-colors duration-150 ${
               isDone
                 ? "border-secondary bg-secondary text-on-secondary"
                 : "border-outline-variant bg-surface-container-lowest hover:border-outline"
             }" type="button">
               ${isDone ? `<span class="material-symbols-outlined" style="font-size: 13px; font-weight: 700;">check</span>` : ""}
             </button>
+            ${activeSheet !== "sd" ? `<button onclick="toggleBrute('${slug}')" title="${isBrute ? "Brute force done — click to clear" : "Mark Brute force done"}" aria-label="Mark ${safeName} brute force done" class="px-1 py-0.5 rounded border font-label-sm text-[10px] leading-none transition-colors duration-150 ${
+              isBrute
+                ? "bg-tertiary-fixed-dim/10 text-tertiary-fixed-dim border-tertiary-fixed-dim/20 font-semibold"
+                : "border-outline-variant/40 text-on-surface-variant hover:text-on-surface"
+            }" type="button">B</button>` : ""}
           </div>
           <div class="md:col-span-4 flex items-center flex-wrap gap-1 pr-2">
             ${titleHtml}
@@ -2227,6 +2236,18 @@ window.openNotesModal = function(slug, title) {
   modal.onclick = (e) => { if (e.target === modal) close(); };
 };
 
+window.toggleBrute = function(slug) {
+  if (!state.brute) state.brute = {};
+  if (state.brute[slug]) {
+    delete state.brute[slug];
+  } else {
+    state.brute[slug] = true;
+    delete state.done[slug];
+  }
+  saveState();
+  render();
+};
+
 window.toggleDone = function(slug) {
   const today = todayStr();
   if (state.done[slug]) {
@@ -2234,6 +2255,7 @@ window.toggleDone = function(slug) {
     if (state.activity[today] > 0) state.activity[today]--;
   } else {
     state.done[slug] = true;
+    if (state.brute) delete state.brute[slug];
     state.activity[today] = (state.activity[today] || 0) + 1;
   }
   saveState();
@@ -2706,7 +2728,7 @@ async function pushToGist() {
     public: false,
     files: {
       "dsa-progress.json": {
-        content: JSON.stringify({ done: state.done, rev: state.rev, activity: state.activity, lcUser: state.lcUser }, null, 2)
+        content: JSON.stringify({ done: state.done, brute: state.brute, rev: state.rev, notes: state.notes, dailyDone: state.dailyDone, activity: state.activity, lcUser: state.lcUser }, null, 2)
       }
     }
   };
@@ -2755,7 +2777,10 @@ async function pullFromGist() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed.done) state.done = { ...parsed.done, ...state.done };
+      if (parsed.brute) state.brute = { ...parsed.brute, ...state.brute };
       if (parsed.rev) state.rev = { ...parsed.rev, ...state.rev };
+      if (parsed.notes) state.notes = { ...parsed.notes, ...state.notes };
+      if (parsed.dailyDone) state.dailyDone = { ...parsed.dailyDone, ...state.dailyDone };
       if (parsed.activity) state.activity = { ...parsed.activity, ...state.activity };
       if (parsed.lcUser && !state.lcUser) state.lcUser = parsed.lcUser;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));

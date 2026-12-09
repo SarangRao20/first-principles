@@ -1,0 +1,12 @@
+{
+  "name": "first-principles-cli",
+  "version": "1.0.0",
+  "description": "Terminal CLI for First Principles DSA, System Design & Backend tracker",
+  "bin": {
+    "fp": "./cli/fp.js",
+    "first-principles": "./cli/fp.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
