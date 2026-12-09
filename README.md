@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="docs/assets/hero.jpg" alt="First Principles — DSA, System Design & Backend Handbook" width="100%" />
-
 # First Principles
 
 **A calm, local-first engineering prep workspace — DSA, System Design, 31 Interactive Backend Chapters, and a Terminal CLI.**
@@ -10,14 +8,10 @@
 [![CLI](https://img.shields.io/badge/CLI-first--principles--cli-1d1b18?style=for-the-badge)](#terminal-cli-fp)
 [![License](https://img.shields.io/badge/Open_Source-Static_%26_Zero_Login-6f6961?style=for-the-badge)](https://github.com/SarangRao20/first-principles)
 
-</div>
+<br />
 
----
+<img src="docs/assets/demo.gif" alt="First Principles Interactive Demo" width="92%" />
 
-## Walkthrough
-
-<div align="center">
-  <img src="docs/assets/demo.gif" alt="First Principles Interactive Demo" width="92%" />
 </div>
 
 ---
