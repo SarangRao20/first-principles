@@ -109,6 +109,23 @@ npm install -g git+https://github.com/SarangRao20/first-principles.git
 | `fp daily` | Fetch today's LeetCode Daily Challenge |
 | `fp sync [github_token]` | Pull & push progress, notes, and streaks with your single Private Gist |
 
+### Example Output
+
+```text
+$ fp stats
+First Principles CLI
+DSA Optimal: 14/293 | Brute-only: 3 | Backend: 7/32 | Notes: 9 | Streak: 5d
+  hybrid      14/181 optimal (3 brute)
+  neetcode    11/150 optimal
+  a2z         12/237 optimal
+  sd           2/28 optimal
+
+$ fp pick dijkstra
+[Medium] Cheapest Flights Within K Stops
+Pattern: Dijkstra / Shortest Path | Hint: Bellman-Ford / BFS
+URL: https://leetcode.com/problems/cheapest-flights-within-k-stops/
+```
+
 ### Agent-Safe Read-Only Mode
 
 Let AI coding agents read questions, chapter digests, and notes (`--json`) **without** being able to fake progress or overwrite your personal notes:
