@@ -446,7 +446,7 @@
       <div class="pt-space-sm mt-space-sm border-t border-outline-variant space-y-0.5">
         <button id="open-guide-btn" class="w-full flex items-center gap-space-sm px-space-sm py-1.5 rounded-lg text-body-sm font-body-sm text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" type="button">
           <span class="material-symbols-outlined">menu_book</span>
-          <span>4-Step Loop &amp; Constraints</span>
+          <span>Interview Cheat Sheet</span>
         </button>
         <button id="gist-sync-btn" class="w-full flex items-center justify-between px-space-sm py-1.5 rounded-lg text-body-sm font-body-sm text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors duration-150" type="button">
           <span class="flex items-center gap-space-sm">
@@ -752,46 +752,65 @@
     </footer>
   </main>
 
-  <!-- 4-Step Loop & Constraints Modal -->
+  <!-- Interview Cheat Sheet Modal -->
   <div class="fixed inset-0 z-50 hidden items-center justify-center p-space-md" style="background: var(--modal-backdrop); backdrop-filter: blur(2px);" id="guide-modal">
-    <div class="paper-card max-w-3xl w-full max-h-[88vh] overflow-y-auto p-space-lg space-y-space-md">
+    <div class="paper-card max-w-4xl w-full max-h-[88vh] overflow-y-auto p-space-lg space-y-space-md">
       <div class="flex items-center justify-between border-b border-outline-variant pb-space-sm">
-        <h2 class="font-headline-md text-headline-md text-on-surface">4-Step Problem Solving Loop &amp; Constraints</h2>
+        <h2 class="font-headline-md text-headline-md text-on-surface">Interview Cheat Sheet &amp; CLI</h2>
         <button id="close-guide-btn" class="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface" type="button">
           <span class="material-symbols-outlined">close</span>
         </button>
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-space-md text-body-sm">
         <div class="space-y-2">
-          <p class="font-label-sm text-secondary uppercase">01 / NO-AI PROTOCOL</p>
-          <ol class="list-decimal pl-4 space-y-1.5 text-on-surface-variant">
-            <li><strong class="text-on-surface">Brute Force First (5 min):</strong> Always think of naive O(N²) / O(2ᴺ) first.</li>
-            <li><strong class="text-on-surface">Find Bottleneck:</strong> Repeated search → HashMap/BS. Window recompute → Sliding Window. Overlapping calls → DP.</li>
-            <li><strong class="text-on-surface">25–30 Min Timer:</strong> Stuck? Read editorial → understand why → close → code solo in Python.</li>
-            <li><strong class="text-on-surface">Spaced Repetition [R]:</strong> Bookmark missed Qs and re-solve after 3 &amp; 14 days.</li>
-          </ol>
-          <p class="font-label-sm text-on-surface-variant pt-2">
-            <strong class="text-on-surface">Synced Progress:</strong> Solving a problem in any sheet (Hybrid, NeetCode 150, A2Z, or By Algorithm) marks it solved everywhere!
-          </p>
+          <p class="font-label-sm text-secondary uppercase">01 / IF YOU SEE X → THINK Y</p>
+          <ul class="space-y-1.5 text-on-surface-variant font-body-sm">
+            <li><strong class="text-on-surface">Contiguous + positive:</strong> Sliding Window</li>
+            <li><strong class="text-on-surface">Subarray sum = K (negatives ok):</strong> Prefix Sum + HashMap</li>
+            <li><strong class="text-on-surface">Min-max / Max-min:</strong> Binary Search on Answer</li>
+            <li><strong class="text-on-surface">Next greater/smaller / Histogram:</strong> Monotonic Stack</li>
+            <li><strong class="text-on-surface">Unweighted shortest / Multi-source:</strong> BFS</li>
+            <li><strong class="text-on-surface">Weighted shortest:</strong> Dijkstra (non-neg) / Bellman-Ford</li>
+            <li><strong class="text-on-surface">Dependencies / Ordering:</strong> Kahn's Topo Sort</li>
+            <li><strong class="text-on-surface">Dynamic connectivity / Cycle:</strong> DSU (Union-Find)</li>
+            <li><strong class="text-on-surface">All subsets / Permutations:</strong> Backtracking</li>
+            <li><strong class="text-on-surface">Choices + overlapping states:</strong> DP (1D / Knapsack / Grid)</li>
+          </ul>
         </div>
-        <div>
-          <p class="font-label-sm text-secondary uppercase mb-2">02 / CONSTRAINTS → COMPLEXITY</p>
-          <table class="w-full text-left border-collapse font-label-sm">
-            <thead>
-              <tr class="border-b border-outline-variant text-on-surface">
-                <th class="py-1.5 pr-2">N</th><th class="py-1.5 pr-2">Allowed</th><th class="py-1.5">Patterns</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-outline-variant text-on-surface-variant">
-              <tr><td class="py-1.5 pr-2">≤ 12</td><td class="py-1.5 pr-2">O(N!) / O(2ᴺ)</td><td class="py-1.5">Permutations, Backtrack</td></tr>
-              <tr><td class="py-1.5 pr-2">≤ 20</td><td class="py-1.5 pr-2">O(2ᴺ)</td><td class="py-1.5">Subsets, Bitmask DP</td></tr>
-              <tr><td class="py-1.5 pr-2">≤ 500</td><td class="py-1.5 pr-2">O(N³)</td><td class="py-1.5">Floyd-Warshall, MCM DP</td></tr>
-              <tr><td class="py-1.5 pr-2">≤ 5000</td><td class="py-1.5 pr-2">O(N²)</td><td class="py-1.5">2D DP, Nested Loops</td></tr>
-              <tr><td class="py-1.5 pr-2">≤ 10⁶</td><td class="py-1.5 pr-2">O(N log N)</td><td class="py-1.5">BS, Heap, Window, DSU</td></tr>
-              <tr><td class="py-1.5 pr-2">≥ 10⁸</td><td class="py-1.5 pr-2">O(log N)</td><td class="py-1.5">BS on Answer, Math, Bits</td></tr>
-            </tbody>
-          </table>
+        <div class="space-y-4">
+          <div>
+            <p class="font-label-sm text-secondary uppercase mb-2">02 / CONSTRAINTS → COMPLEXITY</p>
+            <table class="w-full text-left border-collapse font-label-sm">
+              <thead>
+                <tr class="border-b border-outline-variant text-on-surface">
+                  <th class="py-1 pr-2">N</th><th class="py-1 pr-2">Allowed</th><th class="py-1">Patterns</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant text-on-surface-variant">
+                <tr><td class="py-1 pr-2">≤ 12</td><td class="py-1 pr-2">O(N!) / O(2ᴺ)</td><td class="py-1">Permutations, Backtrack</td></tr>
+                <tr><td class="py-1 pr-2">≤ 20</td><td class="py-1 pr-2">O(2ᴺ)</td><td class="py-1">Subsets, Bitmask DP</td></tr>
+                <tr><td class="py-1 pr-2">≤ 500</td><td class="py-1 pr-2">O(N³)</td><td class="py-1">Floyd-Warshall, MCM DP</td></tr>
+                <tr><td class="py-1 pr-2">≤ 5000</td><td class="py-1 pr-2">O(N²)</td><td class="py-1">2D DP, Nested Loops</td></tr>
+                <tr><td class="py-1 pr-2">≤ 10⁶</td><td class="py-1 pr-2">O(N log N)</td><td class="py-1">BS, Heap, Window, DSU</td></tr>
+                <tr><td class="py-1 pr-2">≥ 10⁸</td><td class="py-1 pr-2">O(log N)</td><td class="py-1">BS on Answer, Math, Bits</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="space-y-1.5">
+            <p class="font-label-sm text-secondary uppercase">03 / PYTHON INTERVIEW GOTCHAS</p>
+            <ul class="space-y-1 text-on-surface-variant font-label-sm">
+              <li>• <code>sys.setrecursionlimit(10**6)</code> for deep Graph/Tree DFS</li>
+              <li>• <code>heapq</code> is min-only — push <code>-x</code> for Max-Heap</li>
+              <li>• <code>[[0]*n for _ in range(m)]</code> (never <code>[[0]*n]*m</code>)</li>
+              <li>• <code>collections.deque.popleft()</code> is O(1), <code>list.pop(0)</code> is O(N)</li>
+            </ul>
+          </div>
         </div>
+      </div>
+      <div class="pt-space-sm border-t border-outline-variant space-y-1.5">
+        <p class="font-label-sm text-secondary uppercase">04 / TERMINAL CLI (<code>fp</code>) — SYNCED VIA SAME PRIVATE GIST</p>
+        <p class="font-label-sm text-on-surface-variant">Install: <code>npm install -g git+https://github.com/SarangRao20/first-principles.git</code></p>
+        <p class="font-label-sm text-on-surface-variant">Run: <code>fp stats</code> · <code>fp pick kadane</code> · <code>fp show two-sum</code> · <code>fp done two-sum --brute</code> · <code>fp backend 05 --en</code> · <code>fp sync &lt;token&gt;</code></p>
       </div>
     </div>
   </div>
