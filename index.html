@@ -2509,7 +2509,7 @@ function renderActivity() {
     else if (c === 2 || c === 3) bg = "bg-secondary/50 text-on-surface border border-secondary/60";
     else if (c >= 4) bg = "bg-secondary text-on-secondary font-semibold border border-secondary";
     const ring = isToday ? "ring-1 ring-primary" : "";
-    cells.push(`<button type="button" onclick="toggleCalendarDay('${key}')" class="h-7 rounded flex items-center justify-center font-label-sm text-label-sm ${bg} ${ring} hover:border-primary/60 transition-colors" title="${key}: ${c} solved (click to adjust)">${day}</button>`);
+    cells.push(`<div class="h-7 rounded flex items-center justify-center font-label-sm text-label-sm ${bg} ${ring}" title="${key}: ${c} solved">${day}</div>`);
   }
   document.getElementById("active-days-count").textContent = monthSum;
   document.getElementById("activity-heatmap").innerHTML = cells.join("");
@@ -2523,14 +2523,6 @@ document.getElementById("cal-next-btn").addEventListener("click", () => {
   calDate = new Date(calDate.getFullYear(), calDate.getMonth() + 1, 1);
   renderActivity();
 });
-
-window.toggleCalendarDay = function(key) {
-  const cur = state.activity[key] || 0;
-  if (cur > 0) delete state.activity[key];
-  else state.activity[key] = 1;
-  saveState();
-  renderActivity();
-};
 
 function renderLC() {
   const el = document.getElementById("lc-stats-body");
@@ -3137,6 +3129,7 @@ applyStatsVisibility();
 render();
 renderDaily();
 fetchLCDaily();
+if (state.lcUser) fetchLCStats();
 if (state.gistToken && state.gistId) {
   pullFromGist().then(ok => { if (ok) render(); });
 }
