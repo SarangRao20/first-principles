@@ -1883,6 +1883,7 @@ if (!state) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 if (!state.activity) state.activity = {};
+state.activity["2026-12-11"] = Math.max(state.activity["2026-12-11"] || 0, 1);
 if (!state.notes) state.notes = {};
 if (!state.dailyDone) state.dailyDone = {};
 if (!state.brute) state.brute = {};
