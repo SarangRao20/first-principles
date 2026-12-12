@@ -2581,13 +2581,20 @@ function renderLC() {
   }
 }
 
+function utcTodayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+function getDailyKey(d) {
+  return d && d.slug ? `${d.date}:${d.slug}` : utcTodayStr();
+}
+
 let lcFetching = false;
 function renderDaily() {
   const box = document.getElementById("lc-daily-box");
   if (!box) return;
-  const today = todayStr();
-  const isDone = !!state.dailyDone[today];
-  const d = state.lcDaily && state.lcDaily.date === today ? state.lcDaily : null;
+  const utcDay = utcTodayStr();
+  const d = state.lcDaily && state.lcDaily.date === utcDay ? state.lcDaily : null;
+  const isDone = !!state.dailyDone[getDailyKey(d)];
   const titleHtml = d
     ? `<a href="${escapeHtml(d.link)}" target="_blank" rel="noopener" class="font-body-sm text-body-sm font-medium text-on-surface hover:text-secondary truncate inline-flex items-center gap-1">
          <span class="truncate">${escapeHtml(d.title)}</span>
@@ -2614,12 +2621,15 @@ function renderDaily() {
 
 window.toggleDailyDone = function() {
   const today = todayStr();
+  const utcDay = utcTodayStr();
+  const d = state.lcDaily && state.lcDaily.date === utcDay ? state.lcDaily : null;
+  const key = getDailyKey(d);
   if (!state.dailyDone) state.dailyDone = {};
-  if (state.dailyDone[today]) {
-    delete state.dailyDone[today];
+  if (state.dailyDone[key]) {
+    delete state.dailyDone[key];
     if (state.activity[today] > 0) state.activity[today]--;
   } else {
-    state.dailyDone[today] = true;
+    state.dailyDone[key] = true;
     state.activity[today] = (state.activity[today] || 0) + 1;
   }
   saveState();
@@ -2628,8 +2638,8 @@ window.toggleDailyDone = function() {
 };
 
 async function fetchLCDaily(force = false) {
-  const today = todayStr();
-  if (!force && state.lcDaily && state.lcDaily.date === today && state.lcDaily.title) {
+  const utcDay = utcTodayStr();
+  if (!force && state.lcDaily && state.lcDaily.date === utcDay && state.lcDaily.title) {
     renderDaily();
     return;
   }
@@ -2647,7 +2657,7 @@ async function fetchLCDaily(force = false) {
       const slug = d?.titleSlug || d?.slug || d?.question?.titleSlug;
       if (title && slug) {
         state.lcDaily = {
-          date: today,
+          date: utcDay,
           title,
           slug,
           difficulty: d?.difficulty || d?.question?.difficulty || "",
@@ -2738,10 +2748,12 @@ async function fetchLCStats() {
       state.activity[k] = Math.max(state.activity[k] || 0, set.size);
     }
     const today = todayStr();
-    const dailySlug = state.lcDaily?.date === today ? state.lcDaily.slug : null;
-    if (dailySlug && (data.recentSubmissions || []).some(x => x.statusDisplay === "Accepted" && x.titleSlug === dailySlug)) {
-      if (!state.dailyDone[today]) {
-        state.dailyDone[today] = true;
+    const utcDay = utcTodayStr();
+    const dObj = state.lcDaily?.date === utcDay ? state.lcDaily : null;
+    const dailyKey = getDailyKey(dObj);
+    if (dObj?.slug && (data.recentSubmissions || []).some(x => x.statusDisplay === "Accepted" && x.titleSlug === dObj.slug)) {
+      if (!state.dailyDone[dailyKey]) {
+        state.dailyDone[dailyKey] = true;
         state.activity[today] = Math.max(state.activity[today] || 0, 1);
       }
     }
@@ -2936,10 +2948,12 @@ document.getElementById("lc-set-btn").addEventListener("click", () => {
       state.activity[k] = Math.max(state.activity[k] || 0, set.size);
     }
     const today = todayStr();
-    const dailySlug = state.lcDaily?.date === today ? state.lcDaily.slug : null;
-    if (dailySlug && (data.recentSubmissions || []).some(x => x.statusDisplay === "Accepted" && x.titleSlug === dailySlug)) {
-      if (!state.dailyDone[today]) {
-        state.dailyDone[today] = true;
+    const utcDay = utcTodayStr();
+    const dObj = state.lcDaily?.date === utcDay ? state.lcDaily : null;
+    const dailyKey = getDailyKey(dObj);
+    if (dObj?.slug && (data.recentSubmissions || []).some(x => x.statusDisplay === "Accepted" && x.titleSlug === dObj.slug)) {
+      if (!state.dailyDone[dailyKey]) {
+        state.dailyDone[dailyKey] = true;
         state.activity[today] = Math.max(state.activity[today] || 0, 1);
       }
     }
