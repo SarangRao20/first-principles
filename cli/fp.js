@@ -290,8 +290,20 @@ async function cmdSync(tokenArg) {
     const lr = await fetch("https://api.github.com/gists?per_page=100", { cache: "no-store", headers });
     if (lr.ok) {
       const list = await lr.json();
-      const m = list.find(g => g.files?.["dsa-progress.json"]) || list.find(g => g.description === "DSA Tracker Progress Backup");
-      if (m) st.gistId = m.id;
+      const candidates = list.filter(g => g.files?.["dsa-progress.json"] || g.description === "DSA Tracker Progress Backup");
+      for (const c of candidates) {
+        const pr = await fetch(`https://api.github.com/gists/${c.id}`, { cache: "no-store", headers });
+        if (!pr.ok) continue;
+        const gd = await pr.json();
+        try {
+          const parsed = JSON.parse(gd.files?.["dsa-progress.json"]?.content || "{}");
+          const score = Object.keys(parsed.done || {}).length + Object.keys(parsed.notes || {}).length + Object.keys(parsed.activity || {}).length;
+          if (score > 0 || !st.gistId) {
+            st.gistId = c.id;
+            if (score > 0) break;
+          }
+        } catch {}
+      }
     }
   }
   if (st.gistId) {
