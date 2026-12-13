@@ -291,19 +291,19 @@ async function cmdSync(tokenArg) {
     if (lr.ok) {
       const list = await lr.json();
       const candidates = list.filter(g => g.files?.["dsa-progress.json"] || g.description === "DSA Tracker Progress Backup");
+      let bestId = candidates[0]?.id || null;
+      let bestScore = -1;
       for (const c of candidates) {
         const pr = await fetch(`https://api.github.com/gists/${c.id}`, { cache: "no-store", headers });
         if (!pr.ok) continue;
         const gd = await pr.json();
         try {
           const parsed = JSON.parse(gd.files?.["dsa-progress.json"]?.content || "{}");
-          const score = Object.keys(parsed.done || {}).length + Object.keys(parsed.notes || {}).length + Object.keys(parsed.activity || {}).length;
-          if (score > 0 || !st.gistId) {
-            st.gistId = c.id;
-            if (score > 0) break;
-          }
+          const score = Object.keys(parsed.done || {}).length + Object.keys(parsed.brute || {}).length + Object.keys(parsed.notes || {}).length + Object.keys(parsed.activity || {}).length;
+          if (score > bestScore) { bestScore = score; bestId = c.id; }
         } catch {}
       }
+      if (bestId) st.gistId = bestId;
     }
   }
   if (st.gistId) {

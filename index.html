@@ -2785,9 +2785,23 @@ async function findExistingGist() {
     });
     if (!res.ok) return null;
     const list = await res.json();
-    const match = list.find(g => g.files && g.files["dsa-progress.json"])
-      || list.find(g => g.description === "DSA Tracker Progress Backup");
-    return match ? match.id : null;
+    const candidates = list.filter(g => (g.files && g.files["dsa-progress.json"]) || g.description === "DSA Tracker Progress Backup");
+    let bestId = candidates[0]?.id || null;
+    let bestScore = -1;
+    for (const c of candidates) {
+      try {
+        const pr = await fetch(`https://api.github.com/gists/${c.id}`, {
+          cache: "no-store",
+          headers: { Authorization: `Bearer ${state.gistToken}`, Accept: "application/vnd.github+json" }
+        });
+        if (!pr.ok) continue;
+        const gd = await pr.json();
+        const p = JSON.parse(gd.files?.["dsa-progress.json"]?.content || "{}");
+        const score = Object.keys(p.done || {}).length + Object.keys(p.brute || {}).length + Object.keys(p.notes || {}).length + Object.keys(p.activity || {}).length;
+        if (score > bestScore) { bestScore = score; bestId = c.id; }
+      } catch {}
+    }
+    return bestId;
   } catch {
     return null;
   }
