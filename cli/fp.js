@@ -221,6 +221,36 @@ function requireWritable(st, flags) {
 }
 
 async function cmdDaily(asJson) {
+  // 1. Direct LeetCode GraphQL (no CORS in Node CLI)
+  try {
+    const r = await fetch("https://leetcode.com/graphql", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "User-Agent": "first-principles-cli" },
+      body: JSON.stringify({
+        query: "{ activeDailyCodingChallengeQuestion { date link question { title titleSlug difficulty } } }"
+      })
+    });
+    if (r.ok) {
+      const j = await r.json();
+      const q = j?.data?.activeDailyCodingChallengeQuestion;
+      if (q?.question?.titleSlug) {
+        const out = {
+          date: q.date,
+          title: q.question.title,
+          slug: q.question.titleSlug,
+          difficulty: q.question.difficulty,
+          url: `https://leetcode.com${q.link || `/problems/${q.question.titleSlug}/`}`
+        };
+        if (asJson) console.log(JSON.stringify(out, null, 2));
+        else {
+          console.log(`Today's LeetCode Daily (${out.date}): ${out.title} [${out.difficulty}]`);
+          console.log(out.url);
+        }
+        return;
+      }
+    }
+  } catch {}
+
   const urls = [
     "https://alfa-leetcode-api.onrender.com/daily",
     "https://leetcode-api-faisalshohag.vercel.app/daily",
@@ -372,6 +402,10 @@ async function main() {
         if (st.done[sl]) d++; else if (st.brute[sl]) b++;
       }
       console.log(`  ${name.padEnd(10)} ${String(d).padStart(3)}/${tot} optimal${b ? ` (${b} brute)` : ""}`);
+    }
+    if (!st.gistToken && optCnt === 0 && bruteCnt === 0) {
+      console.log("\nTip: Terminal CLI doesn't read browser localStorage directly.");
+      console.log("Run `fp sync <github_gist_token>` once to pull your web progress & notes.");
     }
     return;
   }
