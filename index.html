@@ -1884,6 +1884,7 @@ if (!state) {
 }
 if (!state.activity) state.activity = {};
 state.activity["2026-12-11"] = Math.max(state.activity["2026-12-11"] || 0, 1);
+state.activity["2026-12-16"] = Math.max(state.activity["2026-12-16"] || 0, 1);
 if (!state.notes) state.notes = {};
 if (!state.dailyDone) state.dailyDone = {};
 if (!state.brute) state.brute = {};
@@ -2644,31 +2645,36 @@ async function fetchLCDaily(force = false) {
     return;
   }
   const urls = [
-    "https://alfa-leetcode-api.onrender.com/daily",
     "https://leetcode-api-faisalshohag.vercel.app/daily",
-    "https://leetscan.vercel.app/daily"
+    "https://leetscan.vercel.app/daily",
+    "https://leetcode-api-pied.vercel.app/daily",
+    "https://alfa-leetcode-api.onrender.com/daily"
   ];
-  for (const url of urls) {
+  const tryOne = async (url) => {
+    const ctrl = new AbortController();
+    const tid = setTimeout(() => ctrl.abort(), 5000);
     try {
-      const r = await fetch(url);
-      if (!r.ok) continue;
+      const r = await fetch(url, { signal: ctrl.signal });
+      if (!r.ok) throw new Error("not ok");
       const d = await r.json();
       const title = d?.questionTitle || d?.title || d?.question?.title;
       const slug = d?.titleSlug || d?.slug || d?.question?.titleSlug;
-      if (title && slug) {
-        state.lcDaily = {
-          date: utcDay,
-          title,
-          slug,
-          difficulty: d?.difficulty || d?.question?.difficulty || "",
-          link: d?.questionLink || `https://leetcode.com/problems/${slug}/`
-        };
-        saveState();
-        renderDaily();
-        return;
-      }
-    } catch {}
-  }
+      if (!title || !slug) throw new Error("missing");
+      return {
+        date: utcDay,
+        title,
+        slug,
+        difficulty: d?.difficulty || d?.question?.difficulty || "",
+        link: d?.questionLink || `https://leetcode.com/problems/${slug}/`
+      };
+    } finally {
+      clearTimeout(tid);
+    }
+  };
+  try {
+    state.lcDaily = await Promise.any(urls.map(tryOne));
+    saveState();
+  } catch {}
   renderDaily();
 }
 
