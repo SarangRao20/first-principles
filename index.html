@@ -484,6 +484,10 @@
           <button class="sheet-tab-btn is-active shrink-0 px-2.5 py-1 text-[12px] font-label-lg transition-all duration-150" data-sheet="hybrid" type="button">Hybrid 181</button>
           <button class="sheet-tab-btn shrink-0 px-2.5 py-1 text-[12px] font-label-lg text-on-surface-variant hover:text-on-surface transition-all duration-150" data-sheet="neetcode" type="button">NeetCode 150</button>
           <button class="sheet-tab-btn shrink-0 px-2.5 py-1 text-[12px] font-label-lg text-on-surface-variant hover:text-on-surface transition-all duration-150" data-sheet="a2z" type="button">Striver A2Z</button>
+          <button class="sheet-tab-btn shrink-0 px-2.5 py-1 text-[12px] font-label-lg text-on-surface-variant hover:text-on-surface transition-all duration-150 inline-flex items-center gap-1" data-sheet="commit45" type="button">
+            <span class="material-symbols-outlined" style="font-size:14px;">local_fire_department</span>
+            <span>Commit 45</span>
+          </button>
           <button class="sheet-tab-btn shrink-0 px-2.5 py-1 text-[12px] font-label-lg text-on-surface-variant hover:text-on-surface transition-all duration-150 inline-flex items-center gap-1" data-sheet="algo" type="button">
             <span class="material-symbols-outlined" style="font-size:14px;">category</span>
             <span>By Algorithm</span>
@@ -1773,6 +1777,74 @@ function buildAlgoSections() {
 
 const ALGO_SECTIONS = buildAlgoSections();
 
+// Build "Commit 45" — 45-day daily plan (Jan 1 – Feb 14, 4 problems/day = 180 problems)
+function buildCommit45Sections() {
+  const bySlug = new Map();
+  const ordered = [];
+  const addPool = (list) => {
+    list.forEach(sec => {
+      sec.problems.forEach(p => {
+        const key = slugify(p[0]);
+        if (!bySlug.has(key)) {
+          bySlug.set(key, p);
+          ordered.push(key);
+        }
+      });
+    });
+  };
+  addPool(HYBRID_SECTIONS);
+  addPool(A2Z_SECTIONS);
+  addPool(NEETCODE_SECTIONS);
+
+  // Day 1 starts with Striver SDE Day 1 classics
+  const day1Seed = [
+    "set-matrix-zeroes",
+    "pascals-triangle",
+    "next-permutation",
+    "maximum-subarray"
+  ].filter(k => bySlug.has(k));
+
+  const picked = [];
+  const used = new Set();
+  [...day1Seed, ...ordered].forEach(k => {
+    if (picked.length >= 180 || used.has(k)) return;
+    used.add(k);
+    picked.push(bySlug.get(k));
+  });
+
+  const now = new Date();
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const start = new Date(2027, 0, 1); // Jan 1, 2027
+  const sections = [];
+
+  for (let day = 1; day <= 45; day++) {
+    const d = new Date(start.getTime());
+    d.setDate(start.getDate() + (day - 1));
+    const dateLabel = `${monthNames[d.getMonth()]} ${d.getDate()}`;
+    const isToday = now.getFullYear() === d.getFullYear() && now.getMonth() === d.getMonth() && now.getDate() === d.getDate();
+
+    const weekNum = Math.floor((day - 1) / 7) + 1;
+    const wStart = new Date(start.getTime());
+    wStart.setDate(start.getDate() + (weekNum - 1) * 7);
+    const wEnd = new Date(start.getTime());
+    wEnd.setDate(start.getDate() + Math.min(44, weekNum * 7 - 1));
+    const groupLabel = `Week ${weekNum} (${monthNames[wStart.getMonth()]} ${wStart.getDate()}–${wEnd.getMonth() === wStart.getMonth() ? wEnd.getDate() : `${monthNames[wEnd.getMonth()]} ${wEnd.getDate()}`})`;
+
+    const dd = String(day).padStart(2, "0");
+    sections.push({
+      id: `c45_${day}`,
+      group: groupLabel,
+      short: `Day ${dd} · ${dateLabel}${isToday ? " ★" : ""}`,
+      icon: isToday ? "today" : "local_fire_department",
+      title: `Day ${dd} (${dateLabel}) — Commit 45${isToday ? " · Today" : ""}`,
+      problems: picked.slice((day - 1) * 4, day * 4)
+    });
+  }
+  return sections;
+}
+
+const COMMIT45_SECTIONS = buildCommit45Sections();
+
 const BACKEND_CHAPTERS = [
   { id: "bk01", short: "01. Roadmap", icon: "map", title: "1. Roadmap for Backend from First Principles", slug: "roadmap-for-backend-from-first-principles" },
   { id: "bk02", short: "02. Mindset", icon: "explore", title: "2. Walk the Path of a True Backend Engineer", slug: "walk-the-path-of-a-true-backend-engineer" },
@@ -1908,7 +1980,7 @@ if (state.theme === "light") {
   document.getElementById("theme-icon").textContent = "light_mode";
 }
 
-let activeSheet = "hybrid"; // hybrid | neetcode | a2z | algo | sd | backend
+let activeSheet = "hybrid"; // hybrid | neetcode | a2z | commit45 | algo | sd | backend
 let activeSectionId = "h1";
 let sdViewMode = "roadmap"; // roadmap | lab
 let statusFilter = "all";
@@ -1931,6 +2003,7 @@ function getSectionsForSheet(sheet) {
   if (sheet === "hybrid") return HYBRID_SECTIONS;
   if (sheet === "neetcode") return NEETCODE_SECTIONS;
   if (sheet === "a2z") return A2Z_SECTIONS;
+  if (sheet === "commit45") return COMMIT45_SECTIONS;
   if (sheet === "sd") return SD_SECTIONS;
   return ALGO_SECTIONS;
 }
@@ -2101,7 +2174,7 @@ function render() {
     : sections.filter(s => s.id === activeSectionId);
 
   const templatesCard = document.getElementById("templates-card");
-  const sheetLabels = { hybrid: "Hybrid 181", neetcode: "NeetCode 150", a2z: "Striver A2Z", algo: "By Algorithm", sd: "System Design" };
+  const sheetLabels = { hybrid: "Hybrid 181", neetcode: "NeetCode 150", a2z: "Striver A2Z", commit45: "Commit 45", algo: "By Algorithm", sd: "System Design" };
 
   if (toRender.length === 1) {
     const s = toRender[0];
